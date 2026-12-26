@@ -354,3 +354,17 @@ def test_docker_mapping_stays_on_loopback(tmp_path, monkeypatch, port):
     assert bound["host_ip"] == "127.0.0.1" and bound["target"] == 3000
     assert int(bound["published"]) == port
     assert service["environment"]["PUBLIC_URL"] == f"http://127.0.0.1:{port}"
+
+
+@pytest.mark.parametrize("name", ["magpiex_", "magpiex_-demo", "微信助手"])
+def test_doctor_rejects_invalid_compose_names_before_asking_for_credentials(
+    session, tmp_path, monkeypatch, name
+):
+    folder = tmp_path / name
+    folder.mkdir()
+    monkeypatch.setattr(start, "ROOT", folder)
+    monkeypatch.setattr(start.sys, "argv", ["start.py", "doctor"])
+    with pytest.raises(start.SetupError, match="目录名"):
+        start.main()
+    assert not session
+    assert not (folder / ".env").exists()

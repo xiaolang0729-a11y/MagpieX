@@ -19,7 +19,7 @@ MagpieX 将**一位使用者的微信 ClawBot 私聊**接入**一条已有的 Co
 
 ## 本机 Docker
 
-推荐 Linux amd64、Python 3.12、Docker 和 Compose v2.20 以上。先在一个没有旧 `.env` 的独立目录中运行以下命令。
+推荐 Linux amd64、Python 3.12、Docker 和 Compose v2.20 以上。首次安装建议解压到名为 `MagpieX`、没有旧 `.env` 的独立目录。Compose 通过目录名确定项目与数据卷。依次运行以下命令。
 
 ```sh
 python3 start.py doctor

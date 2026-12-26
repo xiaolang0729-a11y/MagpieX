@@ -116,8 +116,12 @@ def verify_install(folder):
 def main():
     if not sys.platform.startswith("linux"):
         raise SystemExit("This smoke check requires Linux amd64.")
-    with tempfile.TemporaryDirectory(prefix="magpiex" + uuid4().hex) as folder:
-        verify_install(Path(folder))
+    # A random tempfile suffix can end in "_". Compose appends "-gateway",
+    # which would make the generated image name invalid. Use a hex-only ID.
+    with tempfile.TemporaryDirectory() as parent:
+        folder = Path(parent) / ("magpiex" + uuid4().hex)
+        folder.mkdir(mode=0o700)
+        verify_install(folder)
 
 
 if __name__ == "__main__":

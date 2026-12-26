@@ -22,7 +22,7 @@ The tour contains scripted conversations. In the simulator, click **模拟发送
 
 ## Local Docker
 
-Use Linux amd64, Python 3.12 and a local Docker engine with Compose 2.20 or newer. In a fresh project directory with no existing `.env`, run these one at a time.
+Use Linux amd64, Python 3.12 and a local Docker engine with Compose 2.20 or newer. Extract the source into a new folder named `MagpieX` with no existing `.env`. Compose uses the folder name to identify the project and volume. Run these commands one at a time.
 
 ```sh
 python3 start.py doctor

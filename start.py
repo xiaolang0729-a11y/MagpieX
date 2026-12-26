@@ -85,6 +85,15 @@ def check_host(live):
         try:
             check_private_file(Path(".env"))
         except FileNotFoundError:
+            # Compose normalizes the folder, then appends "-gateway" to name
+            # the image. Check new installs only. Never rename a volume.
+            project = re.sub(r"[^a-z0-9_-]", "", ROOT.name.lower()).lstrip("_-")
+            image = project + "-gateway"
+            if not project or not re.fullmatch(r"[a-z0-9]+(?:(?:_{1,2}|-+)[a-z0-9]+)*", image):
+                raise SetupError(
+                    "目录名无法生成有效的 Docker 镜像名。首次安装请将源码解压到独立的 MagpieX 目录，"
+                    "不要重命名已有部署或移动数据卷。"
+                )
             print("· 首次连接会在本目录创建私有 .env。若要恢复旧服务，请先还原原配置和数据卷。")
         else:
             print("✓ 已有 .env 文件权限符合要求。")
