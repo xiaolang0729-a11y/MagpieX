@@ -1,7 +1,7 @@
 [![MagpieX — Bring your AI to where you communicate. 在微信里把文件交给 Codex，结果回到同一条私聊。示例报价单按整箱计算](assets/showcase-zh.png)](assets/walkthrough.mp4)
 
 [![Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-0c433b)](LICENSE)
-[![Development status](https://img.shields.io/badge/status-pre--release-b57b23)](CHANGELOG.md)
+[![正式版本 v0.1.0](https://img.shields.io/badge/release-v0.1.0-b57b23)](https://github.com/xiaolang0729-a11y/MagpieX/releases/tag/v0.1.0)
 [![Gateway checks](https://github.com/xiaolang0729-a11y/MagpieX/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/xiaolang0729-a11y/MagpieX/actions/workflows/checks.yml)
 
 **MagpieX 是一款可自行部署的微信与 Codex 连接器。** 把微信里收到的照片、视频或文档转给助手，直接在私聊里提问、收结果。想接着问，助手会沿用同一条 Codex 云端会话。整个过程都不用切换应用。
@@ -10,7 +10,7 @@
 
 [30 秒演示](assets/walkthrough.mp4) · [安装指南](PRODUCTION.md) · [验收记录](VALIDATION.md)
 
-想先看看使用效果？下载并解压源码，双击打开 [examples/tour.html](examples/tour.html)。可切换中英文和三种示例，无需 Docker 或账号。录屏前半段是预设对话，后半段是本机网关实际返回的模拟回执。没有使用真实微信聊天记录。
+想先看看使用效果？[下载源码包](https://github.com/xiaolang0729-a11y/MagpieX/releases/download/v0.1.0/MagpieX-v0.1.0.zip)并解压，双击打开 [examples/tour.html](examples/tour.html)。可切换中英文和三种示例，无需 Docker 或账号。录屏前半段是预设对话，后半段是本机网关实际返回的模拟回执。没有使用真实微信聊天记录。
 
 <details>
 <summary>看看照片对比与视频分析示例</summary>

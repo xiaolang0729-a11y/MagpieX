@@ -1,7 +1,7 @@
 [![MagpieX — Bring your AI to where you communicate. Send a quote in WeChat and get the cost of whole cartons back in the same chat.](assets/showcase.png)](assets/walkthrough.mp4)
 
 [![Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-0c433b)](LICENSE)
-[![Development status](https://img.shields.io/badge/status-pre--release-b57b23)](CHANGELOG.md)
+[![Release v0.1.0](https://img.shields.io/badge/release-v0.1.0-b57b23)](https://github.com/xiaolang0729-a11y/MagpieX/releases/tag/v0.1.0)
 [![Gateway checks](https://github.com/xiaolang0729-a11y/MagpieX/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/xiaolang0729-a11y/MagpieX/actions/workflows/checks.yml)
 
 **MagpieX is a self-hosted bridge between WeChat and Codex.** Forward a photo, video or document to your assistant in WeChat. Get answers in the same private chat and continue your existing Codex cloud session without switching apps.
@@ -10,7 +10,7 @@
 
 [30-second walkthrough](assets/walkthrough.mp4) · [Setup guide](SETUP.md) · [Validation notes](VALIDATION.md)
 
-To explore without Docker or an account, download and extract the source, then open [examples/tour.html](examples/tour.html) in a browser. Switch between English and Chinese. The silent walkthrough starts with three scripted examples and then shows a real local gateway returning simulated receipts. All data is fictional.
+To explore without Docker or an account, [download the source ZIP](https://github.com/xiaolang0729-a11y/MagpieX/releases/download/v0.1.0/MagpieX-v0.1.0.zip), extract it, then open [examples/tour.html](examples/tour.html) in a browser. Switch between English and Chinese. The silent walkthrough starts with three scripted examples and then shows a real local gateway returning simulated receipts. All data is fictional.
 
 <details>
 <summary>See a photo comparison and a video review</summary>
