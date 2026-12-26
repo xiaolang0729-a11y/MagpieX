@@ -29,7 +29,30 @@ jobs:
           node --check gateway/static/ui.js
           docker compose -f compose.demo.yaml config --quiet
       - name: Run tests with simulated accounts
-        run: .venv/bin/python -m pytest -q
+        run: .venv/bin/python -m pytest -q -rs
+      - name: Verify setup and error recovery on three screen widths
+        run: |
+          .venv/bin/python -m pip install playwright==1.62.0
+          .venv/bin/python -m playwright install chromium --only-shell
+          .venv/bin/python tools/check_dashboard.py
+  media:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    container: python:3.12-slim-trixie
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Linux receiver dependencies
+        run: |
+          apt-get update -qq
+          apt-get install -y --no-install-recommends ffmpeg util-linux
+          python -m pip install -r requirements-dev.txt
+      - name: Cover the audio and video checks that require FFmpeg 7
+        run: |
+          test -x /usr/bin/ffmpeg && test -x /usr/bin/ffprobe && test -x /usr/bin/prlimit
+          python -c 'import os; assert hasattr(os, "memfd_create")'
+          python -m pytest -q -rs tests/test_av_normalize.py tests/test_native_voice.py::test_silk_normalizes_to_existing_offline_speech_input
   install:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

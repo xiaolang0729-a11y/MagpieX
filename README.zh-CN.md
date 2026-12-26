@@ -1,15 +1,26 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./assets/magpiex-on-ivory.svg">
-    <img src="./assets/magpiex.svg" width="226" alt="MagpieX — Your AI, One Message Away.">
-  </picture>
-</p>
+[![MagpieX — Bring your AI to where you communicate. 在微信里把文件交给 Codex，结果回到同一条私聊。示例报价单按整箱计算](assets/showcase-zh.png)](assets/walkthrough.mp4)
 
-<h1 align="center">Bring your AI to where you communicate.</h1>
+[![Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-0c433b)](LICENSE)
+[![Development status](https://img.shields.io/badge/status-pre--release-b57b23)](CHANGELOG.md)
+[![Gateway checks](https://github.com/xiaolang0729-a11y/MagpieX/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/xiaolang0729-a11y/MagpieX/actions/workflows/checks.yml)
 
 **MagpieX 是一款可自行部署的微信与 Codex 连接器。** 把微信里收到的照片、视频或文档转给助手，直接在私聊里提问、收结果。想接着问，助手会沿用同一条 Codex 云端会话。整个过程都不用切换应用。
 
 [English](README.md) · [使用示例](#微信里收到一份报价单) · [快速上手](#快速上手) · [隐私与确认](#隐私与确认) · [开发者指南](#开发者指南)
+
+[30 秒演示](assets/walkthrough.mp4) · [安装指南](PRODUCTION.md) · [验收记录](VALIDATION.md)
+
+想先看看使用效果？下载并解压源码，双击打开 [examples/tour.html](examples/tour.html)。可切换中英文和三种示例，无需 Docker 或账号。录屏前半段是预设对话，后半段是本机网关实际返回的模拟回执。没有使用真实微信聊天记录。
+
+<details>
+<summary>看看照片对比与视频分析示例</summary>
+
+![示例对话，比较两张商品标签照片](assets/photo-zh.png)
+![示例对话，结合画面与语音提取修改意见](assets/video-zh.png)
+
+视频例子需要配对工作区并具备音视频工具。基础模式只提供无声画面预览。
+
+</details>
 
 ## 微信里收到一份报价单
 
@@ -78,9 +89,26 @@ docker compose -f compose.demo.yaml up --build
 | 自己的 Linux amd64 主机 | 准备 Python 3.12、Docker 和 Compose v2.20 以上，运行 `python3 start.py connect`，按提示输入会话 UUID。 |
 | Render 云端 | 在自己的仓库用 [render.yaml](render.yaml) 创建 Blueprint。部署前核对服务与持久磁盘费用。 |
 
+**云端部署**　按钮打开 Render 预览，确认前请检查费用。模板使用付费常驻实例和 1 GB 持久盘，关闭自动部署。私有仓库需先授予 Render 读取权限。用自己的分支时，请从 Render 的 Blueprint 入口选择自己的仓库。
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/xiaolang0729-a11y/MagpieX)
+
+**本机部署**　可先运行 `python3 start.py doctor` 只读检查。若默认端口已占用，首次安装可用 `python3 start.py connect --port 3100`。后续重启会沿用端口。完整会话编号可在目标工作区的私有终端查看 `CODEX_THREAD_ID`，请勿发到聊天里。
+
+**在接入向导里完成三步**
+
 1. 打开[本机管理页](http://127.0.0.1:3000/)或自己的 Render HTTPS 地址。用私有 `.env` 或 Render 环境中的 `ADMIN_KEY` 登录，核对会话指纹。
 2. 先授权 Codex，再扫描管理页上的微信二维码。一个微信绑定只能有一个监听实例。
 3. 在微信助手私聊发送 `只回复 5831`。检查原 Codex 会话和手机回信，再试上面的报价单。
+
+点击「复制测试指令」后，页面会自动检查新回信，最长两分钟。微信接口受理后，请在手机和原会话核对数字。
+
+<details>
+<summary>查看手机上的接入向导（模拟状态）</summary>
+
+<img src="assets/connect.png" width="340" alt="连接 Codex、扫码绑定、测试收发三个步骤">
+
+</details>
 
 主机要保持在线。请私下备份数据卷和密钥。使用 `python3 start.py connect --stop` 停止本机服务并保留数据。详细步骤见[部署和恢复手册](PRODUCTION.md)。
 
@@ -95,6 +123,14 @@ MagpieX 为独立项目。微信和 Codex 的可用性取决于账户、所在�
 ## 开发者指南
 
 网关通过微信 iLink 接收私聊消息，准备附件，按顺序把任务交给同一条会话。Codex CLI 每次续接一轮，结果经 iLink 返回原私聊。可以使用哪些技能和插件，取决于会话已有权限。
+
+```mermaid
+flowchart LR
+  W["本人微信私聊"] <-->|iLink| G["自托管 MagpieX"]
+  G <-->|Codex CLI| C["指定云端会话"]
+  G <-->|持久存储| S[("SQLite")]
+  G <-->|可选配对 · HTTPS| A["多媒体工作区"]
+```
 
 | 功能 | 代码入口 |
 | --- | --- |

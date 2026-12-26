@@ -1,0 +1,90 @@
+# Connect WeChat to one Codex cloud session
+
+Start with a private text reply. Once that works, try the sample quote. Set up media pairing only if you need the extra features.
+
+[中文操作手册](PRODUCTION.md) · [Examples](README.md#what-you-can-send) · [Privacy](SECURITY.md) · [Validation](VALIDATION.md)
+
+## Choose your path
+
+| Goal | Need | First step |
+| --- | --- | --- |
+| See how a conversation works | A browser | Extract the source archive and open [the offline tour](examples/tour.html) locally. |
+| Test local message routing | Docker and Compose | Run `docker compose -f compose.demo.yaml up --build` and open [the simulator](http://127.0.0.1:3001/). |
+| Connect your phone | Eligible accounts and a trusted host | Use [Docker](#local-docker) or [Render](#render). |
+
+The tour contains scripted conversations. In the simulator, click **模拟发送** to send a message through an in-memory route. You should see a simulated receipt for `hello`. It cannot pair accounts or analyse files. Press Ctrl+C to stop the foreground demo.
+
+## Before connecting a phone
+
+1. Check WeChat → Me → Settings → Plugins → WeChat ClawBot. Availability depends on the account and region. Stop if scanning would replace a bot you still use. Only one listener may run per binding.
+2. Choose a Codex cloud session your account can resume through the CLI. Find the full hyphenated UUID in a client that shows it or inspect `CODEX_THREAD_ID` privately in the target workspace. A ChatGPT URL, title or eight-character fingerprint will not work. If unavailable, try the demo.
+3. Use an always-on host you trust with your Codex login. Check data processing policies and account usage costs. Anyone who controls the host or its backups may be able to use this account. Keep identifiers, keys, QR codes and device codes out of screenshots, chats, logs and support tickets.
+
+## Local Docker
+
+Use Linux amd64, Python 3.12 and a local Docker engine with Compose 2.20 or newer. In a fresh project directory with no existing `.env`, run these one at a time.
+
+```sh
+python3 start.py doctor
+python3 start.py connect
+```
+
+The check reads Docker settings, checks private file permissions and probes the local port without opening your configuration file. It cannot check online accounts. To check the simulator use `python3 start.py doctor --demo`.
+
+If port 3000 is occupied, check an alternative with `python3 start.py doctor --port 3100` and install with `python3 start.py connect --port 3100` on the first run. The new port is saved in the private configuration. For later checks, specify the port explicitly. To restart, use `python3 start.py connect`. The installer will refuse to change the port of an existing installation.
+
+Enter the session UUID at the hidden prompt. The first build downloads the CLI and media dependencies. Wait for the local health check. Open the printed loopback address on the same machine. For a remote host, use trusted SSH local port forwarding. Keep the dashboard off public HTTP. Open the local `.env` privately and use only the value of `ADMIN_KEY` to sign in.
+
+## Render
+
+[Deploy to Render](https://render.com/deploy?repo=https://github.com/xiaolang0729-a11y/MagpieX) opens a review page for the original repository. For a fork, create a Blueprint from that repository's `main` branch and [render.yaml](render.yaml). The Render GitHub App needs access to the selected private repository.
+
+1. Review the paid web service, 1 GB persistent disk, region and [pricing](https://render.com/pricing) before confirming. Keep one instance with the disk mounted at `/var/data`. Automatic deployment is off.
+2. Enter the target UUID as `CODEX_CLOUD_THREAD_ID`. Keep the generated `ADMIN_KEY` and `DATA_KEY` in a password manager. After the build, open the service's own HTTPS address and sign in using the admin key from the private Environment page.
+3. For a custom domain, set `PUBLIC_URL` to its exact HTTPS origin. Changing domains requires checking your pairing again. Never enter credentials on a site you do not control.
+
+## First reply
+
+Check the target fingerprint against the one printed by the installer. On Render, verify the session you set in Environment. The fingerprint is the first eight hex digits of SHA-256 of the lowercase UUID.
+
+| Dashboard label | Action and success signal |
+| --- | --- |
+| 连接 Codex | Click **开始授权**. Enter only the code you just requested at [OpenAI device login](https://auth.openai.com/codex/device). Use the account that owns the session. Wait for **已登录**. |
+| 扫码绑定个人微信 | Click **获取二维码** and scan the code from your own dashboard. Confirm on WeChat. Wait for **已上线**. |
+| 测试微信收发 | When the session is idle, copy the test command and send `只回复 5831` as a separate text in your own ClawBot private chat. Check the new turn and the number on the phone. |
+
+Copying the test command starts a two-minute check for a new accepted reply. Another task can produce that signal. The dashboard cannot confirm what reached your device. Forward the [sample PDF](examples/sample-quote.pdf) as one file and ask how much it costs to order at least 100 notebooks. Expect three cartons, 144 notebooks and $720 before freight. Then ask a follow-up.
+
+## Optional workspace pairing
+
+Basic image and document previews work without pairing. To use video sound or receive new works, prepare your own HTTPS origin without a port, path or trailing slash. For Docker, use a trusted reverse proxy and set `PUBLIC_URL` to that origin. Avoid logging headers or request bodies. Ensure uploads fit the proxy limits.
+
+1. In the target Codex workspace, use the same source revision. It needs Linux, writable `/workspace` and `/dev/shm`, a platform-provided `CODEX_THREAD_ID`, system Python 3 with cryptography 40+, FFmpeg 7+, ffprobe and prlimit. Check which media tools are available in the session.
+2. In that workspace's private terminal, run the following after replacing the example origin.
+
+```sh
+/usr/bin/python3 -I -B tools/pair_av.py --origin https://gateway.example.org
+```
+
+3. Keep the signing key in the workspace. Save the printed verification setting privately as `MAGPIEX_AV_PAIR` in the gateway environment. Docker users can append the full assignment once to the private `.env`. In Render enter the value only. Restart the gateway with the same persistent disk.
+4. In the target workspace, check the connection and signatures without transferring attachments.
+
+```sh
+/usr/bin/python3 -I -B /workspace/.magpiex-av/receive.py --probe
+/usr/bin/python3 -I -B /workspace/.magpiex-av/submit_image.py probe
+/usr/bin/python3 -I -B /workspace/.magpiex-av/submit_office.py probe
+```
+
+Look for **直接处理** in the dashboard. Verify file delivery on your phone with non-sensitive samples. Voice without a transcript can require [additional offline speech setup](PRODUCTION.md#可选的语音听写). A workspace reset requires re-pairing and updating the gateway setting. Use an independent workspace if changing the target session or domain.
+
+## Troubleshooting and recovery
+
+| Symptom | What to check |
+| --- | --- |
+| Device login unavailable | Use ChatGPT's web security settings to enable device-code login if your account allows it. Return to the initiating page. Start again after expiry. |
+| Scan succeeded but no reply | Confirm there is only one listener, wait for the online state and check the target session. Send a plain private text with no quotes or combined forwards. Check pending files before sending a test. |
+| Task seems slow | Send `/status`. Wait for the target session to be free. Confirm any pending approvals there. Check both ends before retrying an uncertain delivery. |
+| Lost connectivity | Keep the volume and key. Temporary network errors retry automatically. For expired logins, use the same account to reauthorize or rebind. |
+| Cannot restart | Check the original configuration, disk, permissions and session. Stop if the volume or key is missing. Restore a matched backup before starting a new listener. |
+
+To stop a local service, run `python3 start.py connect --stop`. Preserve the private configuration, the volume, the Compose project name and workspace. Back up the volume while stopped. Keep keys separate from the backup. Never run two restored copies of one binding. For incident response see [Security](SECURITY.md).

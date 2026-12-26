@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' file:; base-uri 'none'; form-action 'none'">
+<title>MagpieX · Offline tour</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#edece4;color:#0c433b;font:17px/1.48 "Open Sans",system-ui,sans-serif}
+main{max-width:1160px;margin:clamp(8px,5vh,62px) auto;padding:0 14px}
+section{background:#fffdf6;position:relative;isolation:isolate;border-radius:26px;overflow:hidden;display:grid;grid-template-columns:1fr 1fr;align-items:center;min-height:552px}
+aside{padding:42px 18px 42px 11%}
+img{width:164px;display:block;margin:-15px 0 20px -12px}
+h1{font:normal clamp(32px,4.55vw,55px)/1.06 Georgia,"Liberation Serif",serif;letter-spacing:-.045em;margin:0}
+h1 em{color:#ab7122}
+p{margin:18px 0 0;max-width:390px;font-size:19px;color:#435f56}
+article{background:#0c433b;align-self:stretch;position:relative;display:grid;align-items:center;justify-items:center;padding:42px 8%;isolation:isolate;overflow:hidden}
+article:before,article:after{content:"";position:absolute;width:760px;height:760px;border-radius:50%;border:1px solid #b89555;left:11%;top:19%;z-index:-1;box-shadow:0 0 0 21px #0c433b,0 0 0 22px #bb975550,0 0 0 43px #0c433b,0 0 0 44px #bb975536}
+article:after{inset:auto 12% 29% auto;z-index:-2}
+.chat{background:#f2f5ef;box-shadow:0 18px 40px #001d2180;width:100%;max-width:425px;border-radius:22px;padding:0 22px 24px}
+header{margin:0 -22px 24px;display:flex;gap:12px;align-items:center;padding:18px 22px;border-bottom:1px solid #d7e0d8}
+header b{margin-right:auto}
+small{font-size:12px;letter-spacing:.08em;font-weight:600;text-transform:uppercase;color:#577368}
+i{display:block;width:9px;height:9px;border-radius:50%;background:#1c976b}
+.message{max-width:91%;border-radius:15px 15px 15px 3px;background:white;margin-top:12px;padding:13px 16px;box-shadow:0 1px 3px #002a2511;color:#153832;overflow-wrap:anywhere}
+.me{margin-left:auto;width:fit-content;background:#c9f4d6;border-radius:15px 15px 3px 15px}
+.file{display:flex;background:white;align-items:center;gap:14px;font-weight:600;font-size:16px}
+.file span{background:#bc492e;color:white;font:bold 12px/42px system-ui;width:39px;height:46px;clip-path:polygon(0 0,73% 0,100% 22%,100% 100%,0 100%);border-radius:5px;text-align:center}
+.file small{display:block;font-weight:400;text-transform:none;letter-spacing:0;margin-top:2px;font-size:14px}
+footer,nav{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+footer{padding:17px 0;justify-content:space-between}
+button{background:transparent;font:inherit;font-size:15px;font-weight:600;color:inherit;padding:10px 17px;border-radius:22px;border:1px solid #becbc3;cursor:pointer}
+button:hover{border-color:#0c433b}
+[aria-pressed=true]{color:white;background:#0c433b;border-color:#0c433b}
+output{display:block;font-size:14px;color:#486359}
+html:lang(zh-CN) h1{font:600 clamp(27px,3.4vw,41px)/1.3 system-ui,sans-serif;letter-spacing:0}
+html:lang(zh-CN) h1 em{font-style:normal}
+@media(max-width:760px){
+ main{margin:12px auto;padding:0 10px}
+ section{grid-template-columns:1fr;border-radius:18px}
+ aside{padding:22px 20px}img{width:105px;margin:-10px 0 8px -8px}
+ h1 br{display:none}p{font-size:15px;margin-top:9px}
+ article{padding:22px 16px}.chat{font-size:15px;padding:0 14px 18px}
+ header{margin:0 -14px 16px;padding:14px;gap:8px}
+ .message{max-width:94%;padding:10px 12px}.file{font-size:14px;gap:10px}
+ small{font-size:10px}footer{padding:12px 0}button{font-size:14px;padding:8px 12px}
+}
+</style>
+</head>
+<body>
+<main>
+<section id="card">
+ <aside>
+  <img src="../assets/magpiex.svg" alt="MagpieX">
+  <h1>Bring your AI to <br>where you <em>communicate.</em></h1>
+  <p></p>
+ </aside>
+ <article>
+  <div class="chat" aria-live="polite" aria-atomic="true">
+   <header><i></i><b>MagpieX</b><small></small></header>
+   <div class="message me file"><span></span><div><b></b><small></small></div></div>
+   <div class="message me" id="question"></div>
+   <div class="message" id="reply"></div>
+  </div>
+ </article>
+</section>
+<footer><nav aria-label="Examples"><button></button><button></button><button></button></nav>
+<button id="language">中文</button></footer>
+<output></output>
+</main>
+<script>
+const locales = {
+ en: {
+   title: 'Bring your AI to <br>where you <em>communicate.</em>',
+   description: 'Forward a file in WeChat. Ask Codex. Get the answer in the same chat.',
+   status: 'Illustration', switch: '中文',
+   note: 'Offline examples with scripted answers. Nothing is uploaded. Video with sound requires a paired workspace and media tools.',
+   scenes: [
+    ['Quote','PDF','sample-quote.pdf','A5 notebooks · $5 each','I need 100 notebooks. Will $500 cover it?',
+     'No. They sell full cartons of 48. You need 3 cartons, or 144 notebooks. That’s $720 before shipping.'],
+    ['Photos','JPG','label-a.jpg + label-b.jpg','2 photos','Which photo should I use for the product listing?',
+     'Use B. The stitching is sharp and the care label is readable. In A, glare hides the last two lines.'],
+    ['Video','MP4','sample-review.mp4','16 seconds · video and audio','What change did the speaker request?',
+     'At 0:08 she points to the zipper and asks for a longer pull tab. She wants to keep the fabric as it is.']
+   ]
+ },
+ 'zh-CN': {
+   title:'在微信里，<br>把手头的事交给 <em>Codex。</em>',
+   description:'转发照片、视频或文档，直接在原来的私聊里收结果、接着问。',
+   status:'示例对话', switch:'English',
+   note:'离线演示使用预设回答，不上传任何内容。分析视频声音需要配对工作区并启用相应工具。',
+   scenes: [
+    ['报价单','PDF','sample-quote.pdf','A5 笔记本 · 每本 5 美元','我需要 100 本，500 美元够吗？',
+     '不够。供应商只卖整箱，每箱 48 本。最少要订 3 箱，共 144 本，货款 720 美元，运费另计。'],
+    ['照片','JPG','标签 A.jpg + 标签 B.jpg','两张照片','商品详情页用哪张图更合适？',
+     '建议用 B。缝线清晰，水洗标上的字也看得清。A 的反光挡住了最后两行。'],
+    ['视频','MP4','样品修改意见.mp4','16 秒 · 画面与声音','视频里提到要改哪里？',
+     '第 8 秒，她指着拉链说，希望把拉片加长一些。面料按原样保留。']
+   ]
+ }
+};
+const $ = name => document.querySelector(name);
+const buttons = document.querySelectorAll('nav button');
+let lang = navigator.language.startsWith('zh') ? 'zh-CN' : 'en';
+let active = 0;
+function show(index) {
+  active = index;
+  const copy = locales[lang], scene = copy.scenes[index];
+  document.documentElement.lang = lang;
+  $('h1').innerHTML = copy.title;
+  ['p','header small','#language','output','.file span','.file b','.file small','#question','#reply']
+    .forEach((selector,n) => {
+      $(selector).textContent = [copy.description,copy.status,copy.switch,copy.note,...scene.slice(1)][n];
+    });
+  buttons.forEach((button,n) => {
+    button.textContent = copy.scenes[n][0];
+    button.setAttribute('aria-pressed', String(n === active));
+  });
+}
+buttons.forEach((btn, n) => btn.onclick = () => show(n));
+$('#language').onclick = () => {
+  lang = lang === 'en' ? 'zh-CN' : 'en';
+  show(active);
+};
+show(0);
+</script>
+</body>
+</html>

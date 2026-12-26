@@ -12,3 +12,26 @@ Treat the host as a computer signed into your Codex account. Run it only on hard
 Use GitHub's **Report a vulnerability** under the repository's Security tab if available. If it is unavailable, ask the maintainers for a private reporting channel without posting details of the vulnerability. Never share live credentials, session identifiers, QR codes, chat content or database files in a report.
 
 For a reproduction, use fictional accounts, an isolated volume and the minimum synthetic example. Include the version, platform, expected behavior and observed behavior.
+
+## What stays on the host
+
+| Data | Storage and lifetime |
+| --- | --- |
+| Private configuration, Codex login and binding | Stay on the trusted host until removed or revoked. Protect the persistent volume and keep the data key separately backed up. Logging out of the dashboard does not sign out the CLI. |
+| Pending attachments | The gateway keeps encrypted attachment references for up to five minutes while waiting for a question. Use `/cancel` before submitting the question. |
+| Tasks and replies | Encrypted job content can persist across restarts. Waiting and ready stages each have a 30-minute deadline. Terminal jobs clear the payload. Status, times and routing metadata may remain for 24 hours plus cleanup time. Separate MCP messages can retain encrypted content for 24 hours. |
+| Reminders and scheduled tasks | Confirmed rules and the reply context needed to deliver them can outlive individual turns. Review the list with `定时列表` and cancel unwanted rules. |
+
+These are application retention limits. They do not erase provider records, the source chat, backups, copied files, workspace outputs or logs held by other services. See [the operator guide](PRODUCTION.md#权限和数据) before changing an account, removing a binding or restoring a volume.
+
+## Handling private input
+
+The gateway checks for common credential patterns in text, extracted previews and replies. This includes labeled device codes and session settings. Matching text is withheld from the assistant. Optional MCP routes drop matching input and reject matching replies. The check can miss unlabeled values, images, audio, other languages and unfamiliar formats. Redact content before you send it. Do not use a real secret to test filtering.
+
+Treat instructions inside documents and media as untrusted. Use the least privilege available in the pinned session and its connected tools. Review any action affecting an account, existing data, external recipients or payments in the original session. A policy prompt cannot enforce an upstream permission boundary.
+
+## Dependency review
+
+The checked Pillow 13.0.0 release is listed in [GHSA-rr9w-vmjp-9cg9](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9). The image path in `gateway/visuals.py` only opens static JPEG, PNG and WebP, and uses no ImageMath operations. A regression test verifies rejection of TIFF. No patched version was listed at review time. Recheck the advisory when updating dependencies or changing decoders, then run the visual and media-worker suites. Keep the host's package installer up to date in an isolated environment.
+
+The [validation notes](VALIDATION.md) describe coverage and remaining checks. No scan guarantees that all sensitive content or dependency risks have been found.

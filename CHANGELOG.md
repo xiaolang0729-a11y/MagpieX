@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Guide Codex sign-in, WeChat pairing and first-reply checks in the dashboard. Add a read-only setup check and an optional loopback port for new installations.
+- Use the same private-text checks across cloud jobs and optional MCP subscriptions, including queued messages from older versions.
+- Add a bilingual offline tour, a recorded walkthrough and an [English setup guide](SETUP.md).
+- Exercise clean container installs, screen sizes, receiver tools and recovery. Document [test coverage and limits](VALIDATION.md).
+
 - License MagpieX under the [Apache License, Version 2.0](LICENSE).
 - Route a private WeChat conversation to one existing Codex cloud session. Follow-ups stay in that session.
 - Try the local simulator without accounts or configuration. The live installer generates a private configuration and displays the session fingerprint.

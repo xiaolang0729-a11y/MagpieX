@@ -1,15 +1,26 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./assets/magpiex-on-ivory.svg">
-    <img src="./assets/magpiex.svg" width="226" alt="MagpieX — Your AI, One Message Away.">
-  </picture>
-</p>
+[![MagpieX — Bring your AI to where you communicate. Send a quote in WeChat and get the cost of whole cartons back in the same chat.](assets/showcase.png)](assets/walkthrough.mp4)
 
-<h1 align="center">Bring your AI to where you communicate.</h1>
+[![Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-0c433b)](LICENSE)
+[![Development status](https://img.shields.io/badge/status-pre--release-b57b23)](CHANGELOG.md)
+[![Gateway checks](https://github.com/xiaolang0729-a11y/MagpieX/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/xiaolang0729-a11y/MagpieX/actions/workflows/checks.yml)
 
 **MagpieX is a self-hosted bridge between WeChat and Codex.** Forward a photo, video or document to your assistant in WeChat. Get answers in the same private chat and continue your existing Codex cloud session without switching apps.
 
 [中文快速上手](README.zh-CN.md) · [Example](#a-quote-arrives-in-wechat) · [Setup](#quick-start) · [Privacy](#privacy-and-approvals) · [Developers](#for-developers)
+
+[30-second walkthrough](assets/walkthrough.mp4) · [Setup guide](SETUP.md) · [Validation notes](VALIDATION.md)
+
+To explore without Docker or an account, download and extract the source, then open [examples/tour.html](examples/tour.html) in a browser. Switch between English and Chinese. The silent walkthrough starts with three scripted examples and then shows a real local gateway returning simulated receipts. All data is fictional.
+
+<details>
+<summary>See a photo comparison and a video review</summary>
+
+![Illustrated chat comparing two photos of product labels](assets/photo.png)
+![Illustrated chat identifying a requested change in a sample video](assets/video.png)
+
+The video example needs a paired workspace with audio and video tools. Basic previews use silent frames.
+
+</details>
 
 ## A quote arrives in WeChat
 
@@ -46,7 +57,7 @@ Document previews can be partial. PDF extraction covers up to 32 pages. Spreadsh
 
 Full video and audio analysis requires a separately paired Codex workspace and available media tools. Clips can be up to 60 seconds. Paired direct mode adds voice questions, reminders and scheduled briefings. Send `定时帮助` for scheduling instructions (UTC+8). A task can return one new image or one Word, Excel or PowerPoint file (up to 8 MiB for documents).
 
-**Pairing is specific to a gateway address and cloud session.** Fresh installations start with read-only questions and previews. To enable the features above, configure your own HTTPS endpoint and pair your workspace as described in the [pairing guide](PRODUCTION.md#工作区配对与恢复). Verify voice input, file delivery and reminders on your own phone.
+**Pairing is specific to a gateway address and cloud session.** Fresh installations start with read-only questions and previews. To enable the features above, configure your own HTTPS endpoint and pair your workspace as described in the [pairing guide](SETUP.md#optional-workspace-pairing). Verify voice input, file delivery and reminders on your own phone.
 
 ## Quick start
 
@@ -78,11 +89,28 @@ You need access to **WeChat ClawBot** and an **existing Codex cloud session** th
 | Your own Linux amd64 machine | With Python 3.12, Docker and Compose v2.20+, run `python3 start.py connect` and enter your session UUID when prompted. |
 | Render | Create a Blueprint from your own copy of [render.yaml](render.yaml). Check the service and persistent disk charges before deploying. |
 
+**Render** · Review the paid service and 1 GB persistent disk before approving. Automatic deployment is off. Private repositories require Render to have access. To deploy your own fork, select it in the Render Blueprint wizard instead.
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/xiaolang0729-a11y/MagpieX)
+
+**Local Docker** · Run `python3 start.py doctor` for a read-only check. If port 3000 is busy, use `python3 start.py connect --port 3100` on first setup. The installer remembers the port. In the target workspace’s private terminal, look for `CODEX_THREAD_ID`. Keep it out of chat.
+
+**Complete the setup wizard**
+
 1. Open [the local dashboard](http://127.0.0.1:3000/) or your own Render HTTPS URL. Use `ADMIN_KEY` from your private `.env` or Render environment. Check the session fingerprint.
 2. Authorize Codex first. Then scan the WeChat QR code on your dashboard. Keep only one listener running per binding.
 3. Send `只回复 5831` (“Reply only with 5831”) to your assistant. Verify the message in Codex and the reply on your phone. Try the sample quote above.
 
-Keep your host online and back up its volume and data key. To stop the local service without removing data, run `python3 start.py connect --stop`. See the [setup and recovery guide](PRODUCTION.md) for details. The dashboard and detailed operator guides are in Chinese.
+After you copy the test command, the dashboard checks for a new reply for up to two minutes. Verify the number on your phone and in the target session.
+
+<details>
+<summary>See the mobile setup wizard with simulated data</summary>
+
+<img src="assets/connect.png" width="340" alt="Dashboard steps for authorization, pairing WeChat and checking delivery">
+
+</details>
+
+Keep your host online and back up its volume and data key. To stop the local service without removing data, run `python3 start.py connect --stop`. Read the [English setup and recovery guide](SETUP.md) or the [full Chinese manual](PRODUCTION.md). The dashboard is in Chinese.
 
 ## Privacy and approvals
 
@@ -95,6 +123,14 @@ MagpieX is an independent project. WeChat and Codex access depends on the accoun
 ## For developers
 
 The gateway receives private messages through WeChat iLink. It prepares attachments, queues work for one session and uses the Codex CLI to resume that session one turn at a time. Replies return through iLink. Available skills and plugins depend on the session's permissions.
+
+```mermaid
+flowchart LR
+  W["Private WeChat chat"] <-->|iLink| G["Self-hosted MagpieX"]
+  G <-->|Codex CLI| C["Pinned cloud session"]
+  G <-->|Persistent volume| S[("SQLite")]
+  G <-->|Optional pairing · HTTPS| A["Media workspace"]
+```
 
 | Area | Start here |
 | --- | --- |

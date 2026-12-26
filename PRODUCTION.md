@@ -2,7 +2,11 @@
 
 MagpieX 将**一位使用者的微信 ClawBot 私聊**接入**一条已有的 Codex 云端会话**。微信通过腾讯 iLink 收发消息，网关使用 Codex CLI 续接你指定的会话。只需自己的账号、会话和主机。常驻版不用安装 OpenClaw、注册 MCP 服务或订阅事件。
 
+[English setup guide](SETUP.md) · [验收范围](VALIDATION.md)
+
 ## 第一次使用
+
+**只看对话效果**　下载并解压源码，直接打开 [examples/tour.html](examples/tour.html)。内含三组预设示例，可切换语言，不用账号或 Docker。
 
 **想先看看界面**　安装 Docker 与 Compose v2，在项目根目录运行 `docker compose -f compose.demo.yaml up --build`。打开 [本机演示页](http://127.0.0.1:3001/)，点「模拟发送」，看到 `hello` 回执就成功了。按 Ctrl+C 退出。演示只在内存中模拟路由，无法扫码、读取附件或运行真实模型。
 
@@ -18,16 +22,21 @@ MagpieX 将**一位使用者的微信 ClawBot 私聊**接入**一条已有的 Co
 推荐 Linux amd64、Python 3.12、Docker 和 Compose v2.20 以上。先在一个没有旧 `.env` 的独立目录中运行以下命令。
 
 ```sh
+python3 start.py doctor
 python3 start.py connect
 ```
 
+第一条仅检查 Docker、Compose、端口及现有配置文件的权限，不读取配置内容，也不验证账号。可用 `python3 start.py doctor --demo` 检查演示环境。若 3000 端口被占用，首次安装时可依次改用 `python3 start.py doctor --port 3100` 和 `python3 start.py connect --port 3100`。启动会沿用保存在配置中的端口，后续只读检查需明确指定该端口。
+
 在自己的终端按提示输入会话 UUID。脚本会隐藏输入、生成私有配置，并显示一个八位指纹。首次构建会下载 CLI 和媒体依赖。脚本使用命名卷 `private_state` 持久保存数据。请备份 `.env` 和数据卷，保留目录名和 Compose 项目名。已有生产配置时再次启动会沿用原配置。
 
-打开 [本机管理页](http://127.0.0.1:3000/)，在私有编辑器中打开本机 `.env`，只将 `ADMIN_KEY` 等号后的值填入管理页。若主机在远端，请使用受信任的 SSH 本地转发访问该地址，避免把管理端口直接暴露在公网。接着看下方「登录并测试」。
+等待健康检查通过，打开终端显示的地址，默认为 [本机管理页](http://127.0.0.1:3000/)。在私有编辑器中打开本机 `.env`，只将 `ADMIN_KEY` 等号后的值填入管理页。若主机在远端，请使用受信任的 SSH 本地转发访问该地址，避免把管理端口直接暴露在公网。接着看下方「登录并测试」。
 
 停止服务使用 `python3 start.py connect --stop`。同一目录再次运行 `python3 start.py connect` 可以恢复。停止服务会保留数据卷，切勿使用删除卷的选项。手工部署可先用 `setup_env.py --production-thread` 初始化独立配置，再执行 `docker compose -f compose.production.yaml up -d --build`，注意命令行参数可能进入历史记录。
 
 ## 在 Render 上启用
+
+[打开 Render 部署预览](https://render.com/deploy?repo=https://github.com/xiaolang0729-a11y/MagpieX) 可直接选择原仓库。私有仓库需先授予 Render 的 GitHub 应用访问权限。模板默认关闭自动部署。使用自己的副本时请走以下流程。
 
 1. 将项目复制到自己可管理的仓库。在 Render 的可信工作区通过 Blueprint 选择该仓库的 `main` 分支和 `render.yaml`。模板创建一个 Docker 服务及一块 1 GB 的持久盘。先查看[价格](https://render.com/pricing)和实际计划，确认可以接受服务、磁盘和用量费用再部署。请勿开启不受信任分支的自动同步。
 2. 在 Render 的私有配置界面设置 `CODEX_CLOUD_THREAD_ID`。模板为你生成独立的 `ADMIN_KEY` 和 `DATA_KEY`。将其保存在自己的密码管理器中。丢失数据密钥将无法恢复已有数据。
@@ -37,7 +46,7 @@ python3 start.py connect
 
 1. 核对固定会话指纹。它是小写完整会话 UUID 的 SHA-256 前 8 位十六进制字符。点击「开始授权」，本人在 `https://auth.openai.com/codex/device` 用拥有这条会话的账号授权。只输入自己刚在管理页发起的设备码。设备码只展示一次，不要转发或截屏。若提示设备代码登录未开启，在 ChatGPT 网页版安全设置中开启后重新发起。
 2. 确认没有其他实例监听同一账号。用本人微信扫描新服务生成的二维码，在微信确认，返回管理页等待「已上线」。同一手机可用另一块屏幕显示该二维码。不要转发二维码。若提示需要配对码，只在本服务管理页填写。
-3. 等云端会话空闲，先测试数字回信，再试一份[示例报价单](examples/sample-quote.pdf)。下表中的增强功能需先完成工作区配对。每条收到回复后再发下一条。完成后检查当前云端会话确有对应回合、实际工具调用和微信回执。
+3. 等云端会话空闲，先测试数字回信。点击「复制测试指令」后，页面会加快刷新，最长两分钟。其他任务也可能触发「接受新回信」提示，请在手机与原会话核对数字。再试一份[示例报价单](examples/sample-quote.pdf)。下表中的增强功能需先完成工作区配对。每条收到回复后再发下一条。完成后检查当前云端会话确有对应回合、实际工具调用和微信回执。
 
 | 验收项 | 在微信私聊里发送 | 如何核实 |
 | --- | --- | --- |
