@@ -1,0 +1,87 @@
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    GATEWAY_PRODUCTION=1 \
+    GATEWAY_VOLUME_ROOT=/var/data \
+    STATE_DIR=/var/data/gateway \
+    CODEX_CLOUD_HOME=/var/data/codex-home \
+    CODEX_CLOUD_BIN=/usr/local/bin/codex \
+    CODEX_HOME=/var/data/codex-home \
+    PORT=3000
+
+WORKDIR /app
+COPY requirements.txt ./
+RUN --mount=type=secret,id=build_ca \
+    test "$(dpkg --print-architecture)" = amd64 && \
+    if [ -f /run/secrets/build_ca ]; then export PIP_CERT=/run/secrets/build_ca; fi && \
+    pip install --no-cache-dir --disable-pip-version-check -r requirements.txt \
+    && groupadd --gid 10001 gateway \
+    && useradd --uid 10001 --gid gateway --no-create-home --shell /usr/sbin/nologin gateway
+
+# @openai/codex@0.180.0 aliases its linux-x64 optional dependency to this archive.
+# Pin npm dist.integrity independently of the build request. Extract just the static CLI.
+RUN --mount=type=secret,id=build_ca python - <<'PY'
+import base64
+import hashlib
+from pathlib import Path
+import shutil
+import ssl
+import tarfile
+import tempfile
+from urllib.request import urlopen
+
+url = "https://registry.npmjs.org/@openai/codex/-/codex-0.180.0-linux-x64.tgz"
+integrity = "sha512-J4NDVus5omTCK+onN+a8KFUcXmP2ddc3FB/FPikrGQfIU5eJyMZ/5gu5bvp49+9pbbvx2YwO6VDMqmT+arcyQg=="
+member = "package/vendor/x86_64-unknown-linux-musl/bin/codex"
+context = ssl.create_default_context()
+ca = Path("/run/secrets/build_ca")
+if ca.is_file():
+    context.load_verify_locations(cafile=ca)
+with tempfile.TemporaryFile() as archive:
+    digest = hashlib.sha512()
+    with urlopen(url, timeout=120, context=context) as source:
+        while block := source.read(1024 * 1024):
+            archive.write(block)
+            digest.update(block)
+            if archive.tell() > 163489578:
+                raise SystemExit("Unexpected Codex package size")
+    if "sha512-" + base64.b64encode(digest.digest()).decode() != integrity:
+        raise SystemExit("Codex package integrity mismatch")
+    archive.seek(0)
+    with tarfile.open(fileobj=archive, mode="r|gz") as package:
+        for entry in package:
+            if entry.name == member and entry.isfile() and entry.size == 317412152:
+                binary = Path("/usr/local/bin/codex")
+                with package.extractfile(entry) as src, binary.open("xb") as dst:
+                    shutil.copyfileobj(src, dst)
+                binary.chmod(0o755)
+                break
+        else:
+            raise SystemExit("Expected Codex executable not found")
+PY
+RUN test "$(codex --version)" = 'codex-cli 0.180.0'
+
+COPY requirements-media.txt ./
+RUN --mount=type=secret,id=build_ca \
+    if [ -f /run/secrets/build_ca ]; then export PIP_CERT=/run/secrets/build_ca; fi && \
+    pip install --only-binary=:all: --no-cache-dir --disable-pip-version-check -r requirements-media.txt && \
+    python -c "import av, ctypes, defusedxml, pypdfium2; from PIL import Image; from pysilk.backends.cffi._silk import ffi, lib; ctypes.CDLL('libseccomp.so.2')"
+
+# Install only the allow-listed runtime in a single layer. This also avoids
+# three full copies of the CLI on Docker daemons that use the vfs driver.
+RUN --mount=type=bind,source=gateway,target=/src,ro \
+    --mount=type=bind,source=tools,target=/helpers,ro \
+    mkdir -p /app/gateway/static /app/tools \
+    && install -m 0644 /src/*.py /app/gateway/ \
+    && install -m 0644 /src/static/index.html /src/static/ui.js /src/static/ui.css /app/gateway/static/ \
+    && install -m 0644 /helpers/prepare_runtime.py /app/tools/
+
+# Start as root only to prepare the two private directories and relinquish privileges.
+# Deliberately no VOLUME directive. Missing persistent storage must fail startup.
+EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD ["python", "-I", "-c", "import os; from urllib.request import urlopen; urlopen('http://127.0.0.1:%d/health' % int(os.getenv('PORT','3000')), timeout=3).close()"]
+
+ENTRYPOINT ["/usr/local/bin/python", "-I", "-B", "/app/tools/prepare_runtime.py"]
+CMD ["gateway"]

@@ -1,0 +1,33 @@
+# Standalone alternative. Never run two listeners for the same Weixin identity.
+services:
+  gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile.production
+    platform: linux/amd64
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      GATEWAY_MODE: live
+      PUBLIC_URL: "${PUBLIC_URL:-http://127.0.0.1:3000}"
+      MAGPIEX_AV_PAIR: "${MAGPIEX_AV_PAIR:-}"
+      ADMIN_KEY: "${ADMIN_KEY:?Set ADMIN_KEY in the private .env}"
+      DATA_KEY: "${DATA_KEY:?Set DATA_KEY in the private .env}"
+      CODEX_CLOUD_THREAD_ID: "${CODEX_CLOUD_THREAD_ID:?Set the original Codex Cloud thread UUID}"
+      AGENTS: codex
+      CODEX_CLOUD_MODE: "${CODEX_CLOUD_MODE:-auto}"
+      CODEX_CLOUD_NATURAL: "1"
+    volumes:
+      - private_state:/var/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,mode=1777,noexec,nosuid,nodev
+    cap_drop:
+      - ALL
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  private_state:

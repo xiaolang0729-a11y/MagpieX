@@ -1,0 +1,5 @@
+av==19.1.0
+defusedxml==0.7.1
+Pillow==13.0.0
+pypdfium2==5.16.0
+silk-python==0.2.9

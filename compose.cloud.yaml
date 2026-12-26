@@ -1,0 +1,44 @@
+# Optional local-only Cloud bridge. Do not combine with the HTTPS overlay.
+x-codex-volumes: &codex-volumes
+  - codex_home:/app/codex-home
+  - type: bind
+    source: "${CODEX_HOST_BIN:?Set the absolute path to a trusted static Linux Codex binary}"
+    target: /usr/local/bin/codex
+    read_only: true
+    bind:
+      create_host_path: false
+
+services:
+  gateway:
+    environment:
+      PUBLIC_URL: http://127.0.0.1:3000
+      AGENTS: codex
+      CODEX_CLOUD_MODE: "${CODEX_CLOUD_MODE:-review}"
+      CODEX_CLOUD_THREAD_ID: "${CODEX_CLOUD_THREAD_ID:?Set the target Cloud thread UUID}"
+      CODEX_CLOUD_BIN: /usr/local/bin/codex
+      CODEX_CLOUD_HOME: /app/codex-home
+      CODEX_HOME: /app/codex-home
+    volumes: *codex-volumes
+
+  # Explicit one-off login only. No gateway keys, state or host credentials.
+  codex-login:
+    profiles: [login]
+    build: .
+    command: ["/usr/local/bin/codex", "login", "--device-auth"]
+    logging:
+      driver: none
+    environment:
+      HOME: /app/codex-home
+      CODEX_HOME: /app/codex-home
+    volumes: *codex-volumes
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,mode=1777,noexec,nosuid,nodev
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      disable: true
+
+volumes:
+  codex_home:

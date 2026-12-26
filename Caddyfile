@@ -1,0 +1,11 @@
+{$PUBLIC_URL} {
+	request_body {
+		max_size 128KB
+	}
+	header Strict-Transport-Security "max-age=86400"
+	reverse_proxy gateway:3000 {
+		transport http {
+			response_header_timeout 60s
+		}
+	}
+}

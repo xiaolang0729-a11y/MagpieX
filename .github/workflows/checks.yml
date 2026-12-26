@@ -1,0 +1,29 @@
+name: Offline checks
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install test dependencies
+        run: |
+          python3.12 -m venv .venv
+          .venv/bin/python -m pip install -r requirements-dev.txt ruff==0.17.8
+      - name: Check source and local demo
+        run: |
+          .venv/bin/ruff check .
+          .venv/bin/ruff format --check .
+          node --check gateway/static/ui.js
+          docker compose -f compose.demo.yaml config --quiet
+      - name: Run tests with simulated accounts
+        run: .venv/bin/python -m pytest -q

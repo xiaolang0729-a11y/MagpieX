@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+# Fork into your own account. This creates a paid service and persistent disk.
+# Pairing is optional. Add MAGPIEX_AV_PAIR after you know your HTTPS origin.
+services:
+  - type: web
+    name: magpiex
+    runtime: docker
+    region: singapore
+    plan: 0.5c-512mb
+    branch: main
+    autoDeployTrigger: 'off'
+    dockerfilePath: ./Dockerfile.production
+    healthCheckPath: /health
+    disk:
+      name: magpiex-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: GATEWAY_MODE
+        value: live
+      - key: AGENTS
+        value: codex
+      - key: CODEX_CLOUD_MODE
+        value: auto
+      - key: CODEX_CLOUD_NATURAL
+        value: '1'
+      - key: CODEX_CLOUD_THREAD_ID
+        sync: false
+      - key: ADMIN_KEY
+        generateValue: true
+      - key: DATA_KEY
+        generateValue: true

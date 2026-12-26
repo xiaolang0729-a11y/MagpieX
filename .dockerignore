@@ -1,0 +1,23 @@
+# Allow only runtime source, public static assets and pinned dependencies.
+**
+!requirements.txt
+!requirements-media.txt
+!gateway/
+gateway/**
+!gateway/*.py
+!gateway/static/
+gateway/static/**
+!gateway/static/index.html
+!gateway/static/ui.css
+!gateway/static/ui.js
+!tools/
+tools/**
+!tools/prepare_runtime.py
+**/.env*
+**/.codex
+**/auth.json
+**/__pycache__
+**/*.db*
+**/*.sqlite*
+**/*.key
+**/*.pem

@@ -1,0 +1,37 @@
+.venv/
+__pycache__/
+*.pyc
+*.db*
+*.sqlite*
+state/
+.env*
+!.env.example
+.pytest_cache/
+.ruff_cache/
+
+# Private runtime state and credentials, including paired workspace copies
+.magpiex-av/
+signing.key
+/.private/
+private_state/
+*.sqlite3*
+*.session
+.venv*/
+.codex/
+codex-home/
+auth.json
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Generated replies, local diagnostics and distribution archives
+bd-office-*/
+bd-av1-*/
+*.log
+*.log.*
+*.zip
+*.tar.gz
+*.tgz
+.coverage
+htmlcov/

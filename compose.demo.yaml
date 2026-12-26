@@ -1,0 +1,17 @@
+# No account, keys, external ports or persistent volume. Deliberately isolated
+# from compose.production.yaml, including when a live .env is already present.
+name: magpiex-demo
+services:
+  demo:
+    build: .
+    ports:
+      - "127.0.0.1:3001:3000"
+    environment:
+      GATEWAY_MODE: demo
+      AGENTS: codex,research
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,mode=1777,noexec,nosuid,nodev
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true

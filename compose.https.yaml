@@ -1,0 +1,20 @@
+# Optional HTTPS front end for a dedicated server with ports 80 and 443 free.
+services:
+  https:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    depends_on:
+      gateway:
+        condition: service_healthy
+    environment:
+      PUBLIC_URL: "${PUBLIC_URL:?Set the HTTPS origin in .env}"
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - tls_data:/data
+      - tls_config:/config
+volumes:
+  tls_data:
+  tls_config:
