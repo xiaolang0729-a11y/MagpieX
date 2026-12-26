@@ -10,7 +10,7 @@
 
 [30 秒演示](assets/walkthrough.mp4) · [安装指南](PRODUCTION.md) · [验收记录](VALIDATION.md)
 
-想先看看使用效果？[下载源码包](https://github.com/xiaolang0729-a11y/MagpieX/releases/download/v0.1.0/MagpieX-v0.1.0.zip)并解压，双击打开 [examples/tour.html](examples/tour.html)。可切换中英文和三种示例，无需 Docker 或账号。录屏前半段是预设对话，后半段是本机网关实际返回的模拟回执。没有使用真实微信聊天记录。
+想先看看使用效果？[下载源码包](https://github.com/xiaolang0729-a11y/MagpieX/archive/refs/tags/v0.1.0.zip)并解压，双击打开 [examples/tour.html](examples/tour.html)。可切换中英文和三种示例，无需 Docker 或账号。录屏前半段是预设对话，后半段是本机网关实际返回的模拟回执。没有使用真实微信聊天记录。
 
 <details>
 <summary>看看照片对比与视频分析示例</summary>

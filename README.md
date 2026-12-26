@@ -10,7 +10,7 @@
 
 [30-second walkthrough](assets/walkthrough.mp4) · [Setup guide](SETUP.md) · [Validation notes](VALIDATION.md)
 
-To explore without Docker or an account, [download the source ZIP](https://github.com/xiaolang0729-a11y/MagpieX/releases/download/v0.1.0/MagpieX-v0.1.0.zip), extract it, then open [examples/tour.html](examples/tour.html) in a browser. Switch between English and Chinese. The silent walkthrough starts with three scripted examples and then shows a real local gateway returning simulated receipts. All data is fictional.
+To explore without Docker or an account, [download the source ZIP](https://github.com/xiaolang0729-a11y/MagpieX/archive/refs/tags/v0.1.0.zip), extract it, then open [examples/tour.html](examples/tour.html) in a browser. Switch between English and Chinese. The silent walkthrough starts with three scripted examples and then shows a real local gateway returning simulated receipts. All data is fictional.
 
 <details>
 <summary>See a photo comparison and a video review</summary>
