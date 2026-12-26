@@ -18,3 +18,7 @@ node --check gateway/static/ui.js
 The tests use simulated services and disposable state. Install Docker Compose v2 to include the optional configuration checks. No real account or paired workspace is needed.
 
 Keep changes focused. Add a regression test when fixing a bug. Do not route to a fallback account, select the latest cloud session implicitly or retry an external write of unknown status. Test that an unpaired install still works. For setup changes, update the English and Chinese instructions together.
+
+## Licensing
+
+Unless you explicitly state otherwise, contributions you intentionally submit for inclusion in MagpieX are licensed under the [Apache License, Version 2.0](LICENSE), as described in Section 5. Identify any third-party material and preserve its applicable notices.

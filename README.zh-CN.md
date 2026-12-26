@@ -123,4 +123,4 @@ python3 -m venv .venv
 
 ## 许可证
 
-源码许可待定。第三方组件的许可见[第三方声明](THIRD_PARTY_NOTICES.md)。
+MagpieX 采用 [Apache License 2.0](LICENSE)（SPDX 标识为 `Apache-2.0`）。第三方材料沿用各自的许可证，详见[第三方声明](THIRD_PARTY_NOTICES.md)。

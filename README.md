@@ -123,4 +123,4 @@ Help improve setup, reproduce media edge cases or add tests for interrupted conn
 
 ## License
 
-Source licensing is pending. See [third-party notices](THIRD_PARTY_NOTICES.md) for other components.
+MagpieX is licensed under the [Apache License, Version 2.0](LICENSE) (SPDX `Apache-2.0`). Third-party materials retain their own licenses. See [third-party notices](THIRD_PARTY_NOTICES.md).
