@@ -130,3 +130,10 @@ def test_reject_unsupported_codec_duration_and_resolution():
     for payload in [clip(codec="mpeg4"), clip(frames=61, rate=1), clip(frames=1, size=(1936, 64))]:
         with pytest.raises(ValueError, match="视频"):
             extract_visual(payload, "video")
+
+
+def test_reject_tiff_even_if_submitted_as_a_photo():
+    # Only the three documented raster formats should enter the thumbnail path.
+    image = picture(Image.new("RGB", (8, 8), "white"), "TIFF")
+    with pytest.raises(ValueError, match="图片"):
+        extract_visual(image, "image")

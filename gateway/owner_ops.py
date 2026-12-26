@@ -5,8 +5,8 @@ import re
 import secrets
 from datetime import UTC, datetime, timedelta, timezone
 
-from . import attachments
 from . import store as storage
+from .policy import SENSITIVE, looks_sensitive
 from .schedules import ScheduleBook
 
 LIFE = 300
@@ -79,7 +79,7 @@ class OwnerOps:
             ):
                 continue
             tag = "Q" + storage.digest(row["id"])[:8].upper()
-            preview = " ".join(data["text"].split())
+            preview = SENSITIVE if looks_sensitive(data["text"]) else " ".join(data["text"].split())
             if len(preview) > 58:
                 preview = preview[:57] + "…"
             jobs.append((row["id"], tag, preview))
@@ -171,7 +171,7 @@ class OwnerOps:
                 detail = self.book.describe(action)
             except storage.StateError as exc:
                 return str(exc)
-        if len(detail) > 1200 or attachments.looks_sensitive(detail):
+        if len(detail) > 1200 or looks_sensitive(detail):
             return "操作说明过长或包含敏感信息，未发起审批，请检查后重试。"
         now = storage.now()
         record = {

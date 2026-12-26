@@ -11,9 +11,8 @@ import unicodedata
 from contextlib import nullcontext
 from datetime import date, datetime, time, timedelta, timezone
 
-from . import attachments
 from . import store as storage
-from .policy import SENSITIVE, requires_confirmation
+from .policy import SENSITIVE, looks_sensitive, requires_confirmation
 from .store import StateError, digest
 
 KEY = "schedule_book"
@@ -90,7 +89,7 @@ def _parse_time(m, now):
 def _safe(text):
     if not isinstance(text, str) or not 0 < len(text) <= 500 or text != text.strip():
         raise StateError("定时任务内容请限制在 1 至 500 字内。")
-    if attachments.looks_sensitive(text):
+    if looks_sensitive(text):
         raise StateError(SENSITIVE)
     if (
         any(unicodedata.category(c).startswith("C") or c in "\u2028\u2029" for c in text)
@@ -365,7 +364,7 @@ class ScheduleBook:
                 item.pop("retry_at", None)
                 if now - due >= GRACE:
                     item["note"] = "错过已跳过"
-                elif attachments.looks_sensitive(item["text"]) or requires_confirmation(item["text"]):
+                elif looks_sensitive(item["text"]) or requires_confirmation(item["text"]):
                     item["note"] = "权限限制"
                     item["state"] = "paused"
                 else:

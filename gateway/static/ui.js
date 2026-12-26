@@ -10,7 +10,7 @@
   const deviceUrl = "https://auth.openai.com/codex/device";
   const loginHints = {
     signed_in:"Codex 已登录。本页退出后，服务仍保留登录。",
-    signed_out:"请用拥有这条会话的 ChatGPT 账号授权。若网页提示未开启设备代码登录，请在 ChatGPT 网页版的安全设置中开启后重试。",
+    signed_out:"先核对上方指纹，再用拥有这条会话的 ChatGPT 账号授权。",
     pending:"正在等待授权。设备码只在发起授权的页面显示。请回原页面操作，或等待设备码过期。",
     checking:"正在检查 Codex 登录状态…",
     expired:"设备码已过期或登录已失效，请重新发起授权。",
@@ -69,6 +69,7 @@
     route_changed:"验收已结束或接收通道已变更，本次绑定已停止。请检查连接设置。"
   };
   let token = "", demo = false, routes = "", snapshot = null, deciding = false;
+  let replyWatch = null;
   let serverOffset = 0, scanExpiry = 0;
   let loginVersion = 0, loginState = "", loginBusy = false, deviceUntil = 0, loginTimer, expiryTimer;
   let refreshTimer, toastTimer, scanTimer, pilotTimer, scanRequest, generation = 0, revision = 0;
@@ -137,6 +138,7 @@
 
   function resetLogin() {
     loginVersion++;
+    replyWatch = null;
     clearTimeout(loginTimer);
     clearDeviceCode();
     loginState = "";
@@ -144,6 +146,49 @@
     $("connect-device").hidden = true;
     $("device-step").classList.remove("done");
     $("device-state").textContent = "";
+    $("reply-check").textContent = "";
+    for (const id of ["target-help", "device-help", "qr-help", "reply-help"]) $(id).open = false;
+  }
+
+  // Only aggregate job state is visible here. An accepted reply might be a
+  // different job, and cannot establish that the phone received the test.
+  function guide(s) {
+    const cloud = s.cloud;
+    const signedIn = loginState === "signed_in";
+    const online = s.bound && s.poll === "online";
+    const connected = signedIn && online;
+    const {counts, last_reply: last, last_error: error} = cloud;
+    const waiting = counts.queued || counts.running || counts.ready || counts.sending;
+    const hasReply = connected && last > 0;
+    if (!connected || (replyWatch && Date.now() >= replyWatch.until)) replyWatch = null;
+    const fresh = replyWatch && (last > replyWatch.last || counts.replied > replyWatch.count);
+    const watching = replyWatch && !fresh;
+    const accepted = hasReply && !error && !watching;
+    const current = !signedIn ? "device-step" : !online ? "qr-step" : accepted ? "" : "verify-step";
+    for (const item of $("production-steps").children) {
+      if (item.id === current) item.setAttribute("aria-current", "step");
+      else item.removeAttribute("aria-current");
+    }
+    const firstRun = !last && !error && (!s.bound || online || s.poll === "waiting");
+    $("dashboard").classList.toggle("first-run", firstRun);
+    $("cloud-heading").textContent = firstRun ? "接入向导" : "连接与运行状态";
+    $("qr-step").classList.toggle("done", online);
+    $("qr-help").hidden = online || !signedIn;
+    $("device-help").hidden = signedIn;
+    $("cloud-test").hidden = !connected || !!cloud.media?.count;
+    $("reply-help").hidden = !connected;
+    $("verify-step").classList.toggle("done", accepted);
+    $("verify-step").querySelector("h3").textContent = accepted ? "微信回信记录" : "测试微信收发";
+    const status = !connected ? "微信上线后，在这里复制一条测试指令。" :
+      cloud.media?.count ? "有附件待提问。请先在微信处理，或发「取消附件」再测试。" :
+      error && error !== "busy" ? "最近任务出现异常，请查看下方提示，先核实再重试。" :
+      fresh ? "微信接口已接受新回信。请在手机和原会话核对测试数字。" :
+      waiting ? "有任务正在排队或处理，请等待回信，无需重发。" :
+      replyWatch ? "发出后，本页会自动检查新回信。请勿重复发送。" :
+      hasReply ? "微信接口最近接受回信的时间为 " + time(last) + "。请以手机实收为准。" :
+      "微信已上线。请先等原会话空闲，再做第一次测试。";
+    if ($("reply-check").textContent !== status) $("reply-check").textContent = status;
+    if (fresh) replyWatch.seen = true;
   }
 
   function showLogin(state) {
@@ -155,7 +200,7 @@
     $("device-entry").hidden = !deviceUntil || document.hidden;
     if (production()) {
       scanControls(snapshot);
-      $("cloud-test").hidden = state !== "signed_in" || !snapshot.bound || snapshot.poll !== "online";
+      guide(snapshot);
     }
   }
 
@@ -415,7 +460,13 @@
     $("cloud").hidden = !cloud;
     const prod = production();
     if (!prod || previous?.target !== cloud.target) resetLogin();
-    $("production-steps").hidden = !prod;
+    $("production-steps").hidden = $("target-step").hidden = $("capabilities").hidden = !prod;
+    if (!prod) {
+      $("dashboard").classList.remove("first-run");
+      $("qr-help").hidden = true;
+      if ($("cloud-route").parentElement !== $("cloud")) $("production-steps").after($("cloud-route"));
+      if ($("cloud-test").parentElement !== $("cloud")) $("cloud-policy").after($("cloud-test"));
+    }
     $("natural").hidden = !cloud?.natural || demo || (prod && !snapshot.bound);
     $("progress-hint").hidden = !prod || !cloud?.progress;
     renderLatency(prod && snapshot.bound ? cloud.latency : null);
@@ -456,17 +507,24 @@
     }
     const {mode, target, agent, counts, last_error: error, pending} = cloud;
     const auto = mode === "auto";
-    $("cloud-heading").textContent = prod ? "连接与运行状态" : "Codex Cloud 直连";
     if (prod) {
+      if ($("qr-step").parentElement !== $("production-steps")) $("verify-step").before($("qr-step"));
+      if ($("cloud-route").parentElement === $("cloud")) $("target-help").before($("cloud-route"));
+      if ($("cloud-test").parentElement !== $("verify-step")) $("reply-help").before($("cloud-test"));
       if (!loginState) {
         showLogin(Object.hasOwn(loginHints, cloud.login_state) ? cloud.login_state : "checking");
         updateLogin();
       }
       if (deviceUntil && !deviceValid()) showLogin("expired");
-      if ($("cloud-route").parentElement !== $("target-step")) $("persistent-state").before($("cloud-route"));
-      $("persistent-state").textContent = "已启用持久存储 · 排队中 " + (counts.queued || 0) + " · 运行中 " + (counts.running || 0);
-    } else if ($("cloud-route").parentElement !== $("cloud")) {
-      $("production-steps").after($("cloud-route"));
+      $("capabilities").textContent = cloud.direct_tasks
+        ? "已配置工作区配对，可结合音轨分析视频并回传新作品。实际能力取决于会话工具。"
+        : cloud.av_paired ? "已配置工作区配对，可结合音轨分析视频。回传作品需要直接处理模式。"
+        : cloud.media ? "基础模式可读图片和文档，视频仅取无声预览。要分析原声或回传作品，请按部署手册配对工作区。"
+        : "已配置文字通道。请使用 /" + agent + " 前缀提问。";
+      guide(snapshot);
+    } else {
+      $("cloud-heading").textContent = "Codex Cloud 直连";
+      $("cloud-test").hidden = !snapshot.bound;
     }
     $("cloud-mode").textContent = cloud.direct_tasks ? "直接处理" : auto ? "自动转交" : "人工审核";
     $("cloud-mode").classList.toggle("positive", !auto);
@@ -479,8 +537,7 @@
       : "普通指令需在此审核，30 分钟内有效。") + "修改、删除或对外发送须在原会话再次确认。" : auto
       ? "仅限可信环境。指令可自动进入原会话，风险识别可能遗漏，系统未强制只读。修改、删除和外发须在原会话确认。"
       : "一般指令需在此审核，30 分钟内有效。绑定后可用下方数字指令免审核测试收发。";
-    $("cloud-test").hidden = !snapshot.bound || (prod && (loginState !== "signed_in" || snapshot.poll !== "online"));
-    $("test-command").textContent = "/" + agent + " " + testTask;
+    $("test-command").textContent = prod && cloud.natural ? testTask : "/" + agent + " " + testTask;
     const message = error && (cloudErrors[error] || cloudErrors.unknown);
     $("cloud-warning").hidden = !message;
     $("cloud-warning").textContent = message || "";
@@ -679,13 +736,13 @@
     $("setup").hidden = demo || (production() && !hasMcp);
     $("mcp-stats").hidden = demo || !hasMcp;
     $("other-agents").hidden = !hasMcp;
-    if (production()) {
-      if ($("qr-step").parentElement !== $("production-steps")) $("production-steps").append($("qr-step"));
-    } else if (direct && steps.firstElementChild !== $("qr-step")) steps.prepend($("qr-step"));
-    else if (!direct && steps.lastElementChild !== $("qr-step")) steps.append($("qr-step"));
+    if (!production()) {
+      if (direct && steps.firstElementChild !== $("qr-step")) steps.prepend($("qr-step"));
+      else if (!direct && steps.lastElementChild !== $("qr-step")) steps.append($("qr-step"));
+      $("qr-step").classList.toggle("done", !!s.bound);
+    }
     steps.classList.toggle("single", !hasMcp);
     $("subscribe-step").classList.toggle("done", !!count);
-    $("qr-step").classList.toggle("done", s.bound && !canReconnect(s));
     $("url-row").hidden = demo || !s.mcp_url;
     $("address").value = demo ? "" : s.mcp_url || "";
     $("disconnect").hidden = demo || !(s.bound || count);
@@ -740,7 +797,8 @@
       if (seq === revision && snapshot) {
         const pairing = snapshot.pairing && !$("scan").hidden;
         const checking = snapshot.bound && snapshot.poll === "waiting";
-        refreshTimer = setTimeout(refresh, pairing || checking ? 2400 : 15000);
+        const watching = replyWatch && !replyWatch.seen && Date.now() < replyWatch.until;
+        refreshTimer = setTimeout(refresh, pairing || checking || watching ? 2400 : 15000);
       }
     }
   }
@@ -838,7 +896,17 @@
   $("copy-skill").onclick = () => copy($("skill-example").textContent);
   $("copy-plugin").onclick = () => copy($("plugin-example").textContent);
   $("copy-address").onclick = () => copy($("address").value);
-  $("copy-test").onclick = () => copy($("test-command").textContent);
+  $("copy-test").onclick = () => {
+    if ($("cloud-test").hidden) return;
+    copy($("test-command").textContent);
+    if (production()) {
+      const {last_reply, counts} = snapshot.cloud;
+      replyWatch = {until:Date.now() + 120000, last:last_reply || 0, count:counts.replied || 0};
+      guide(snapshot);
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(refresh, 2400);
+    }
+  };
   $("copy-pilot").onclick = () => {
     if (pilotReady(snapshot) && !$("pilot-test").hidden) copy(pilotCommand);
     else refresh();

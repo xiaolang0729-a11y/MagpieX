@@ -1,6 +1,8 @@
-name: Offline checks
+name: Gateway checks
 
 on:
+  push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -18,6 +20,7 @@ jobs:
       - name: Install test dependencies
         run: |
           python3.12 -m venv .venv
+          .venv/bin/python -m pip install --upgrade pip
           .venv/bin/python -m pip install -r requirements-dev.txt ruff==0.17.8
       - name: Check source and local demo
         run: |
@@ -27,3 +30,21 @@ jobs:
           docker compose -f compose.demo.yaml config --quiet
       - name: Run tests with simulated accounts
         run: .venv/bin/python -m pytest -q
+  install:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Start the demo and verify a private loopback
+        run: |
+          set -eu
+          trap 'docker compose -f compose.demo.yaml down' EXIT
+          python3.12 start.py doctor --demo
+          python3.12 start.py demo
+          curl -fsS http://127.0.0.1:3001/api/simulate \
+            -H 'Content-Type: application/json' -d '{"text":"/codex hello"}' \
+            | python3.12 -c 'import json,sys; r=json.load(sys.stdin); assert r["accepted"] and r["agent"]=="codex" and "hello" in r["reply"]'
+      - name: Install and recreate an isolated production container without credentials
+        run: python3.12 -m tools.check_install

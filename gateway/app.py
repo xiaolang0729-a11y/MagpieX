@@ -144,7 +144,7 @@ def create_app(settings=None, *, transport=None, delivery=None, workers=True):
         try:
             if production:
                 check_files(directory)
-            oauth = OAuth(origin, str(directory / "oauth.db"), check_admin)
+            oauth = OAuth(origin, str(directory / "oauth.db"), check_admin, production=production)
             db = Store(str(directory / "gateway.db"), data_key if production else cfg["DATA_KEY"].encode())
             if production:
                 pin_storage(db, directory, runner.thread_id)

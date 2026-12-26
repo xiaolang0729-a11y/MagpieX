@@ -8,6 +8,8 @@ import time
 
 from cryptography.fernet import Fernet
 
+from .policy import SENSITIVE, looks_sensitive
+
 TTL = 86400
 LEASE = 86400
 MAX_DELAY = 600
@@ -203,7 +205,8 @@ class Store:
                         accepted.append(mid)
                     continue
                 sub = self.active(agent)
-                if not sub:
+                if not sub or looks_sensitive(words[1]):
+                    # No subscription callback or retained message for likely credentials.
                     continue
                 if self.db.execute("SELECT 1 FROM cloud_jobs WHERE source=?", (source,)).fetchone():
                     continue
@@ -254,12 +257,17 @@ class Store:
         if rec:
             data = self.open(rec["data"])
             if secrets.compare_digest(ticket.encode(), data["ticket"].encode()):
+                # Apply the current privacy rules to receipts issued before an upgrade.
+                if looks_sensitive(data["text"]):
+                    raise StateError(SENSITIVE)
                 return rec, data
         raise StateError("该消息不存在、已失效或凭据不匹配。")
 
     def reserve_reply(self, event_id, ticket, text):
         with self.db:
             rec, data = self.lookup(event_id, ticket)
+            if looks_sensitive(text):
+                raise StateError("回复可能含有凭据，未发送。请先移除敏感信息。")
             if rec["state"] == "replied" and rec["reply"] == digest(text):
                 return None
             if rec["state"] not in ("delivered", "queued") or rec["reply"]:

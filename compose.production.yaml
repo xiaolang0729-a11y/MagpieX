@@ -7,7 +7,9 @@ services:
     platform: linux/amd64
     restart: unless-stopped
     ports:
-      - "127.0.0.1:3000:3000"
+      - host_ip: "127.0.0.1"
+        published: "${MAGPIEX_HOST_PORT:-3000}"
+        target: 3000
     environment:
       GATEWAY_MODE: live
       PUBLIC_URL: "${PUBLIC_URL:-http://127.0.0.1:3000}"

@@ -259,3 +259,33 @@ def test_disconnect_revokes_pending_consents_codes_access_and_refresh_but_preser
     assert client.post("/oauth/authorize", data=pending, headers={"Origin": ORIGIN}).status_code == 400
     new_pair = client.post("/oauth/token", data=exchange_data(client, cid)).json()
     assert check_token(client, new_pair["access_token"]) == 200
+
+
+@pytest.mark.parametrize("port", [1024, 3100, 65535])
+def test_alternate_loopback_port_only_in_production(tmp_path, port):
+    origin = f"http://127.0.0.1:{port}"
+    oauth = OAuth(origin, str(tmp_path / "db"), lambda _: False, production=True)
+    assert oauth.issuer == origin
+    with pytest.raises(ValueError):
+        OAuth(origin, str(tmp_path / "db"), lambda _: False)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "0.0.0.0:3100",
+        "localhost:3100",
+        "127.0.0.2:3100",
+        "127.0.0.1:3100.evil.invalid",
+        "user@127.0.0.1:3100",
+        "127.0.0.1:3100/path",
+        "127.0.0.1:3100?query",
+        "127.0.0.1:3100#foo",
+        "127.0.0.1:03100",
+        "127.0.0.1:1023",
+        "127.0.0.1:65536",
+    ],
+)
+def test_deny_unsafe_production_http_origin(tmp_path, bad):
+    with pytest.raises(ValueError):
+        OAuth(f"http://{bad}", str(tmp_path / "db"), lambda _: False, production=True)

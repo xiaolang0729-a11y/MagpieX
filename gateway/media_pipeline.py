@@ -14,6 +14,7 @@ from pathlib import Path
 from . import attachments as limits
 from .ilink import ILinkError
 from .native_voice import MAX_PCM, PCM_RATES, RATE
+from .policy import looks_sensitive
 
 WORKER = Path(__file__).resolve().with_name("media_worker.py")
 INVALID = "附件无法安全解析，请缩小文件或改发截图。"
@@ -202,7 +203,7 @@ async def prepare(ilink, refs, *, originals=None):
                 if sum(len(item[2]) for item in staged) > limits.MAX_BATCH_BYTES:
                     raise MediaError(OVERSIZE)
             del payload
-            if limits.looks_sensitive(text):
+            if looks_sensitive(text):
                 raise MediaError(SECRET)
             parts.append(
                 {

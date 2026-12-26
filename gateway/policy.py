@@ -21,9 +21,15 @@ _CONTROL = re.compile(
 )
 
 
-def requires_confirmation(text):
+def normalize_text(text):
+    if text.isascii():
+        return text
     normalized = unicodedata.normalize("NFKC", text)
-    normalized = "".join(c for c in normalized if unicodedata.category(c) != "Cf")
+    return "".join(c for c in normalized if unicodedata.category(c) != "Cf")
+
+
+def requires_confirmation(text):
+    normalized = normalize_text(text)
     return bool(_CONTROL.search(normalized) or _CHANGE.search(normalized))
 
 
@@ -39,3 +45,15 @@ SECRET = re.compile(
     r"admin_key|data_key|password|密码|验证码)\s*[\"']?\s*[:=：]\s*\S+",
     re.IGNORECASE,
 )
+_PRIVATE_FIELD = re.compile(
+    r"(?:密码|密钥|验证码|口令|设备码|授权码|私钥|password|(?:admin|data|api)[_ -]?key|"
+    r"(?:access|refresh|context|bot)[_ -]?token|device[_ -]?code|client[_ -]?secret|"
+    r"codex_(?:cloud_)?thread_id|magpiex_av_pair)[ \"']*[:=\t\r\n]\s*\S+",
+    re.IGNORECASE,
+)
+
+
+def looks_sensitive(text):
+    """Best-effort screening shared by prompts, previews, replies, jobs and subscriptions."""
+    normalized = normalize_text(text)
+    return bool(SECRET.search(normalized) or _PRIVATE_FIELD.search(normalized))

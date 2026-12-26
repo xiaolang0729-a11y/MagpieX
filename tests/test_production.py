@@ -453,3 +453,13 @@ def test_legacy_queued_job_and_length_limit_preserve_footer(production, monkeypa
         [(context, answer)] = wx.sent
         assert context == "secret-context-1" and len(answer) == cloud_queue.MAX_REPLY
         assert answer.endswith("…完整结果请在原 Codex 会话查看。\n\n⏱ 本次任务耗时 19.8 秒")
+
+
+def test_alternate_production_port_still_requires_exact_origin(production):
+    start, *_ = production
+    origin = "http://127.0.0.1:3100"
+    with start(PUBLIC_URL=origin) as client:
+        for other in ("http://127.0.0.1:3000", "http://localhost:3100", ORIGIN):
+            assert client.get("/api/status", headers={"origin": other}).status_code == 403
+        assert client.get("/api/status", headers={"origin": origin}).status_code == 200
+        assert client.post("/oauth/register", headers={"origin": origin}, json={}).status_code == 404

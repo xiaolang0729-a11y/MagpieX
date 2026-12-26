@@ -129,12 +129,16 @@
           <h2 id="cloud-title"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m6 9 3 3-3 3m6 0h5"/></svg><span id="cloud-heading">Codex Cloud 直连</span></h2>
           <span id="cloud-mode" class="badge"></span>
         </div>
+        <div id="target-step" hidden>
+          <div class="line between">
+            <details id="target-help">
+              <summary>如何核对会话指纹？</summary>
+              <p class="hint">对照启动时显示的 8 位指纹。若通过 Render 部署，请私下核对 Environment 中指定的会话。指纹取完整小写会话 UUID 的 SHA-256 前 8 位。若不一致，请先检查配置，暂停授权。</p>
+            </details>
+          </div>
+          <p class="hint" id="persistent-state">请备份数据卷和密钥。重启时请保留原存储。</p>
+        </div>
         <ol id="production-steps" class="steps" hidden>
-          <li id="target-step">
-            <h3>核对固定会话指纹</h3>
-            <p class="hint">请与部署时选定的 Codex 会话核对。指纹不符时，请先检查配置再授权。</p>
-            <p class="hint" id="persistent-state"></p>
-          </li>
           <li id="device-step">
             <h3>连接 Codex</h3>
             <p id="device-state" role="status"></p>
@@ -148,12 +152,26 @@
               <p class="hint" id="device-expiry"></p>
               <a id="device-link" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">打开 OpenAI 官方授权页 ↗</a>
             </div>
+            <details id="device-help">
+              <summary>找不到设备代码登录？</summary>
+              <p>用浏览器打开 ChatGPT 网页版，进入「设置 → 安全」，找到为 Codex 启用设备代码登录的选项。如果手机 App 中没有，请使用网页版。只授权你自己发起的登录。</p>
+            </details>
+          </li>
+          <li id="verify-step">
+            <h3>测试微信收发</h3>
+            <p id="reply-check" role="status"></p>
+            <details id="reply-help" hidden>
+              <summary>微信里没有收到回信？</summary>
+              <p>确认发给本人绑定的 ClawBot 私聊，使用单独的文字消息。不要引用、合并转发或发送到群聊。若刚发过附件，请先处理或取消附件。</p>
+              <p>检查原 Codex 会话是否忙碌或在等待确认。一个微信绑定只能由一个网关监听。请先核对记录，避免重复发送。</p>
+            </details>
           </li>
         </ol>
+        <p id="capabilities" hidden></p>
         <div class="cloud-route" id="cloud-route"><code id="cloud-agent"></code><span aria-hidden="true">→</span>固定会话 <code id="cloud-target"></code></div>
         <p id="cloud-policy"></p>
         <div id="cloud-test" class="line" hidden>
-          <p>把这条指令发到微信 ClawBot 私聊，核对手机和原会话里的回复。</p>
+          <p>在微信 ClawBot 私聊中发送下方文字。手机和原 Codex 会话都出现 <strong>5831</strong> 才算通过。</p>
           <code id="test-command"></code><button id="copy-test" class="secondary">复制测试指令</button>
         </div>
         <p id="cloud-warning" class="warning" role="status" hidden></p>
@@ -276,6 +294,10 @@
                 </form>
                 <button type="button" class="secondary" id="renew" hidden>更换二维码</button>
               </div>
+              <details id="qr-help" hidden>
+                <summary>扫码前要准备什么？</summary>
+                <p>在微信「我 → 设置 → 插件」中检查 ClawBot 入口。请在另一块屏幕打开此页，用本人微信扫一扫。若提示替换正在使用的机器人，请先取消并核实。</p>
+              </details>
             </li>
           </ol>
         </section>

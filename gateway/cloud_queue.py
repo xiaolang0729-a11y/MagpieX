@@ -3,12 +3,11 @@
 import base64
 import re
 import time
-import unicodedata
 
 from . import attachments
 from . import store as storage
 from .owner_ops import OwnerOps, clear
-from .policy import CONFIRMATION, SECRET, SENSITIVE, requires_confirmation
+from .policy import CONFIRMATION, SENSITIVE, looks_sensitive, normalize_text, requires_confirmation
 from .schedules import REMINDER
 from .store import CLOUD_WAIT_LIMIT as WAIT_LIMIT
 from .store import StateError, digest, new_id
@@ -28,12 +27,11 @@ _REVIEW = re.compile(
 
 
 def initial_state(text, mode):
-    normalized = unicodedata.normalize("NFKC", text)
-    if SECRET.search(normalized):
+    if looks_sensitive(text):
         return "failed", "unsafe"
     if _ECHO.fullmatch(text):
         return "queued", None
-    if mode == "review" or _REVIEW.search(normalized):
+    if mode == "review" or _REVIEW.search(normalize_text(text)):
         return "review", None
     return "queued", None
 
@@ -48,7 +46,7 @@ def reply_text(answer, footer=""):
     if not isinstance(answer, str) or not answer.strip():
         return None
     text = answer.strip()
-    if attachments.looks_sensitive(text):
+    if looks_sensitive(text):
         return None
     limit = MAX_REPLY - len(footer)
     if len(text) > limit:
@@ -117,7 +115,7 @@ class CloudQueue:
             # Admission to the conversation is separate from authority to take action.
             # Continue blocking probable credentials even when the user asks for a draft.
             state, error = "queued", None
-            if attachments.looks_sensitive(text):
+            if looks_sensitive(text):
                 notice = SENSITIVE
         else:
             state, error = initial_state(text, self.mode)
@@ -263,6 +261,8 @@ class CloudQueue:
 
         def preview(row):
             data = self.store.open(row["data"])
+            if looks_sensitive(data["text"]):
+                return SENSITIVE
             return attachments.label_for_review(data.get("attachments", [])) + data["text"]
 
         pending = [
@@ -296,6 +296,7 @@ class CloudQueue:
         if (
             data.get("direct_task")
             and data.get("attachments")
+            and not looks_sensitive(data["text"])
             and (data["target"], data["owner"], data["bot"])
             == (self.target, account["user_id"], account["bot_id"])
         ):
@@ -329,6 +330,10 @@ class CloudQueue:
                 account["bot_id"],
             ):
                 self._finish(mid, row["state"], "failed", "route_changed")
+                return None
+            # Encrypted jobs can outlive the version that admitted them.
+            if looks_sensitive(data["text"] if row["state"] == "queued" else data["answer"]):
+                self._finish(mid, row["state"], "failed", "unsafe")
                 return None
             if data.get("approval_card") and (
                 not self.direct_tasks

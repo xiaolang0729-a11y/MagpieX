@@ -77,7 +77,7 @@ label {display:block; font-weight:620; margin:15px 0 7px}
 .counts b {font-size:21px; font-variant-numeric:tabular-nums}
 .counts .alert {color:var(--bad)}
 #cloud,#pilot {margin-bottom:20px}
-#dashboard.demo .summary {display:none}
+#dashboard.demo .summary,#dashboard.first-run .summary {display:none}
 #dashboard:not(.demo) #setup[hidden] + .right {grid-column:1/-1}
 #live-guide .steps li:before {color:#704b0b; background:#fff3d9}
 #live-guide .steps li:not(:last-child) {border-color:#ebd4a9}
@@ -91,7 +91,26 @@ summary:focus-visible {outline:2px solid var(--gold); outline-offset:3px}
   #dashboard.demo .right {grid-column:1; grid-row:1}
   #live-guide {grid-column:2; grid-row:1}
 }
-#production-steps {margin-bottom:14px}
+#production-steps {margin:18px 0 20px}
+#production-steps li:before {background:#eef2ef; color:var(--muted)}
+#production-steps li.done:before {background:var(--green); color:white}
+#production-steps li[aria-current]:before {background:#fff3d8; color:#774f0d; outline:1px solid #dfb568}
+#production-steps li[aria-current] h3 {color:var(--green)}
+#production-steps details,#target-help {margin-top:10px; font-size:13px}
+#production-steps summary,#target-help summary {font-weight:600; color:var(--green); cursor:pointer}
+#production-steps details p,#target-help p {margin-top:6px; max-width:48em}
+#target-step {padding:13px 15px; border-radius:12px; background:#f2f7f4}
+#target-step .line {margin:0; flex-wrap:wrap; row-gap:7px}
+#target-step .cloud-route,#target-step #target-help {margin:0}
+#target-step .cloud-route code {background:white; border:1px solid var(--line)}
+#persistent-state {margin-top:6px}
+#verify-step #cloud-test {border-top:0; padding:13px 15px; background:#f2f7f4; border-radius:12px; justify-content:space-between}
+#verify-step #test-command {color:var(--green); font-weight:650}
+#verify-step #copy-test {color:white; background:var(--green); border-color:transparent}
+#verify-step #copy-test:hover {background:#175e53}
+#capabilities {padding-top:14px; margin-bottom:6px; border-top:1px solid var(--line)}
+#capabilities,#capabilities:not([hidden]) ~ #cloud-policy {font-size:13px}
+#dashboard.first-run #cloud-counts {display:none}
 #connect-device,#device-link {margin-top:10px}
 #device-entry,#natural {margin-top:12px; padding:14px; background:#f2f8f5; border-radius:12px}
 #device-entry p:first-child {color:#8b3e25}
@@ -99,7 +118,6 @@ summary:focus-visible {outline:2px solid var(--gold); outline-offset:3px}
 #device-code {font:700 19px ui-monospace,monospace; letter-spacing:1px; overflow-wrap:anywhere}
 #device-expiry {margin-top:6px}
 #device-link {display:inline-block; color:var(--green); font-weight:650; padding:6px 0}
-#target-step .cloud-route {margin-top:8px}
 #natural .line {justify-content:space-between; border-top:1px solid var(--line); padding-top:10px}
 #natural span {overflow-wrap:anywhere}
 #progress-hint h3 {margin:0}
@@ -173,6 +191,8 @@ dialog form {justify-content:flex-end}
   .grid,.right {gap:14px}
   .steps li {padding-left:21px}
   .line {gap:7px}
+  #target-step .cloud-route {gap:5px; font-size:13px}
+  #target-step .cloud-route code {font-size:13px; padding:3px 5px}
   .primary,.secondary {padding:8px 11px}
   input,select,textarea {font-size:16px}
   .hint,.label {font-size:12px}

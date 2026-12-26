@@ -1,11 +1,8 @@
 """Group short-lived, encrypted Weixin attachment references with the owner's next question."""
 
-import re
-import unicodedata
 from pathlib import PurePosixPath
 
 from . import store as storage
-from .policy import SECRET
 
 MAX_FILES = 3
 MAX_FILE_BYTES = 10 * 1024 * 1024
@@ -127,14 +124,3 @@ def label_for_review(refs):
     # Never render untrusted filenames, ticket URLs or other metadata.
     types = [format_for(r) or "?" for r in refs]
     return "〔附件 " + "、".join(t.strip(".").upper() for t in types) + "〕" if types else ""
-
-
-def looks_sensitive(text):
-    normalized = unicodedata.normalize("NFKC", text)
-    normalized = re.sub(r"[\u200b-\u200f\ufeff]", "", normalized)
-    return SECRET.search(normalized) or re.search(
-        r"(?:密码|密钥|验证码|口令|设备码|授权码|私钥|password|(?:admin|data|api)[_ -]?key|"
-        r"(?:access|refresh)[_ -]?token)[ \"']*[:=\t\r\n]\s*\S+",
-        normalized,
-        re.IGNORECASE,
-    )

@@ -146,8 +146,8 @@ def check_manifest(root, main, mime):
 
 
 def validate(data, ext):
-    from gateway.attachments import looks_sensitive
     from gateway.documents import _check_package, _xml
+    from gateway.policy import looks_sensitive
 
     main, root_tag, mime = MAIN[ext]
     require(len(data) <= 8 * MIB and data.startswith(b"PK\x03\x04") and data[-22:-18] == b"PK\x05\x06")

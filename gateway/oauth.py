@@ -69,10 +69,18 @@ async def _body(req: Request, *, registration=False):
 
 
 class OAuth:
-    def __init__(self, public_url: str, db_path: str, check_admin: Callable[[str], bool]):
+    def __init__(
+        self, public_url: str, db_path: str, check_admin: Callable[[str], bool], *, production=False
+    ):
         self.issuer = public_url.rstrip("/")
         origin = urlsplit(self.issuer)
-        if (origin.scheme != "https" and self.issuer != "http://127.0.0.1:3000") or (
+        # Production uses the same private DB but never mounts the MCP authorization routes.
+        local = self.issuer == "http://127.0.0.1:3000" or (
+            production
+            and re.fullmatch(r"http://127\.0\.0\.1:[1-9][0-9]{3,4}", self.issuer)
+            and 1024 <= origin.port <= 65535
+        )
+        if (origin.scheme != "https" and not local) or (
             not origin.hostname
             or origin.username is not None
             or origin.password is not None
@@ -81,7 +89,7 @@ class OAuth:
             or origin.fragment
             or not re.fullmatch(r"https?://[a-zA-Z0-9.-]+(?::[0-9]+)?", self.issuer)
         ):
-            raise ValueError("OAuth requires a public HTTPS origin or http://127.0.0.1:3000")
+            raise ValueError("Expected a public HTTPS origin or supported loopback address")
         self.resource = self.issuer + "/mcp"
         self._secure = origin.scheme == "https"
         self._cookie = "__Host-wx-consent" if self._secure else "wx-consent"
