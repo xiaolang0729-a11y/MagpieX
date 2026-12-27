@@ -1,10 +1,11 @@
 """A single-owner, single-thread inbox and outbox on the gateway's SQLite connection."""
 
 import base64
+import logging
 import re
 import time
 
-from . import attachments
+from . import attachments, document_inbox, file_references
 from . import store as storage
 from .owner_ops import OwnerOps, clear
 from .policy import CONFIRMATION, SENSITIVE, looks_sensitive, normalize_text, requires_confirmation
@@ -12,6 +13,7 @@ from .schedules import REMINDER
 from .store import CLOUD_WAIT_LIMIT as WAIT_LIMIT
 from .store import StateError, digest, new_id
 
+_LOG = logging.getLogger("uvicorn.error.magpiex_media")
 AGENT = "codex"
 MAX_REPLY = 1500
 _ECHO = re.compile(r"(?:请)?只回复(?:数字)?[：: ]*([0-9]{1,8})[。]?")
@@ -70,6 +72,7 @@ class CloudQueue:
         self.direct_tasks = False
         self.controls = None
         self.progress = None
+        self.inbox = None
         self.target = digest(runner.thread_id)
         if store.active(AGENT):
             raise ValueError("已有有效的 /codex 事件订阅，请先在原会话停止该订阅。")
@@ -93,6 +96,7 @@ class CloudQueue:
     @staticmethod
     def stop_route(store):
         with store.db:
+            store.retire_expiries()
             store.db.execute(
                 "UPDATE cloud_jobs SET state='failed',error='route_changed',data=NULL "
                 "WHERE state IN ('review','queued','ready')"
@@ -109,7 +113,16 @@ class CloudQueue:
         if self.db.execute("SELECT 1 FROM jobs WHERE source=?", (source,)).fetchone():
             return None
         if self.db.execute("SELECT 1 FROM cloud_jobs WHERE source=?", (source,)).fetchone():
-            return None
+            completion = self.inbox.card_completion(source, msg) if self.inbox else None
+            if not completion:
+                return None
+            msg = {**msg, "document_identity": completion, "card_completed": True}
+            _LOG.info("magpiex_media stage=metadata reason=card_completed")
+            # Preserve the original deduplication row. At most one correction,
+            # and only for an active document card without a question.
+            source = digest("document-completion:" + source)
+            if self.db.execute("SELECT 1 FROM cloud_jobs WHERE source=?", (source,)).fetchone():
+                return None
         notice = None
         if self.direct_tasks:
             # Admission to the conversation is separate from authority to take action.
@@ -123,8 +136,36 @@ class CloudQueue:
                 notice = SENSITIVE if error else CONFIRMATION
         refs = []
         handled = None
-        if self.controls and self.direct_tasks and not notice:
-            handled = self.controls.handle(account, msg, text)
+        previous_offer = self.inbox.offer_source if self.inbox else None
+        if msg.get("file_lookup"):
+            ref = file_references.quoted_document(self.store, account, self.target, msg)
+            if ref is None or notice:
+                # Do not execute quote text as an owner command or discard an unrelated batch.
+                handled = notice or file_references.UNAVAILABLE
+                if ref is None:
+                    _LOG.warning(
+                        "magpiex_media stage=quote reason=unavailable has_id=%d",
+                        bool(msg["file_lookup"]["ids"]),
+                    )
+            else:
+                _LOG.info("magpiex_media stage=quote reason=matched")
+                msg = {**msg, "attachments": [ref], "quoted_file": True}
+        if (
+            self.media
+            and not self.inbox
+            and text == document_inbox.REQUEST
+            and not notice
+            and not handled
+            and not any(
+                msg.get(k) for k in ("attachments", "media_error", "voice_transcript", "quoted_file")
+            )
+        ):
+            handled = "当前未启用网页补传。请在微信「＋」→「文件」选择已保存的原件。"
+        if self.controls and self.direct_tasks and not notice and not handled:
+            if self.inbox:
+                handled = self.inbox.local_command(msg, text)
+            if handled is None:
+                handled = self.controls.handle(account, msg, text)
             self.controls.remember(account, msg["context"])
         if handled is not None:
             notice = handled
@@ -141,14 +182,53 @@ class CloudQueue:
             # This local control query neither consumes pending files nor wakes the model.
             notice = self.progress.last_duration() if text == "耗时明细" else self.progress.summary()
         elif self.media:
+            if self.inbox and self.inbox.different_card(msg):
+                msg = {**msg, "prior_card": True}
             refs, notice = attachments.associate(
-                self.store, account, self.target, msg, text, notice, source, native_voice=self.direct_tasks
+                self.store,
+                account,
+                self.target,
+                msg,
+                text,
+                notice,
+                source,
+                native_voice=self.direct_tasks,
+                can_upload=bool(self.inbox),
             )
+        mid = new_id("cloud")
+        offer = None
+        if self.inbox:
+            self.inbox.sync(refs, msg, mid)
+            if (
+                msg.get("photo_card")
+                and notice == msg.get("media_error")
+                or msg.get("missing_reference")
+                and notice
+                and self.store.get(attachments.KEY)
+            ):
+                self.inbox.remember_card(account, source, msg)
+            if (handled and not msg.get("file_lookup") and text == document_inbox.REQUEST) or (
+                msg.get("document_retry") and notice == msg.get("media_error")
+            ):
+                offer = self.inbox.request(account, source, msg)
+                if not offer:
+                    notice = document_inbox.OCCUPIED
+                elif msg.get("document_retry"):
+                    notice = (
+                        "缺少附件下载信息，未取得文件。可长按这份文件，选「引用」并提问。"
+                        "若微信仍未附原件，无需反复发送。\n备用补传入口"
+                        if msg.get("missing_reference")
+                        else "无法识别附件下载信息，未取得文件。请补传原件。"
+                    )
+            if previous_offer and previous_offer != self.inbox.offer_source:
+                self.db.execute(
+                    "UPDATE cloud_jobs SET data=NULL,state='superseded' WHERE source=? AND state='ready'",
+                    (previous_offer,),
+                )
         if notice:
             state, error = "ready", None
         elif refs and self.mode == "review":
             state = "review"
-        mid = new_id("cloud")
         ts = storage.now()
         data = {
             "target": self.target,
@@ -160,13 +240,15 @@ class CloudQueue:
         if refs:
             data["attachments"] = refs
         if notice:
-            if not text and self.media:
+            if self.media:
                 pending = self.store.get(attachments.KEY)
                 if pending and pending["source"] == source:
                     data["receipt_until"] = pending["until"]
             del data["text"]
             data["answer"] = notice
-            if handled and self.controls.current_card(account, notice):
+            if offer:
+                data["upload_offer"] = offer
+            if handled and self.controls and self.controls.current_card(account, notice):
                 data["approval_card"] = True
         elif self.production:
             # Gateway receipt of the actual instruction, never a sender-provided time.
@@ -392,7 +474,59 @@ class CloudQueue:
         elapsed_ms = max(0, _now_ms() - start)
         return f"\n\n⏱ 本次任务耗时 {elapsed_ms / 1000:.1f} 秒"
 
-    def result(self, row, data, *, answer=None, error=None, jpeg=None, office=None, timing=None):
+    def _recover_attachments(self, row, data, index, reason):
+        """Retain references, never bytes or the original task, after one item fails.
+
+        Only restore the latest input, in the same transaction as the failure
+        reply. A newer cancellation, batch or binding must always win.
+        """
+        refs = data.get("attachments", [])
+        if (
+            not self.direct_tasks
+            or not data.get("direct_task")
+            or not 0 <= index < len(refs)
+            or len(refs) < 2
+        ):
+            return reason
+        reason = f"原第 {index + 1} 件（{attachments.kind_label(refs[index])}）失败。{reason}"
+        account = self.store.get("account")
+        left = [ref for i, ref in enumerate(refs) if i != index and ref["kind"] != "voice"]
+        until = row["created"] + attachments.LIFETIME
+        if (
+            not left
+            or not account
+            or self.store.get("wechat_expired")
+            or until <= storage.now()
+            or self.store.get(attachments.KEY)
+            or (data["target"], data["owner"], data["bot"])
+            != (self.target, account["user_id"], account["bot_id"])
+            or not self.db.execute(
+                "SELECT 1 FROM cloud_jobs WHERE id=? AND state='running' "
+                "AND rowid=(SELECT max(rowid) FROM cloud_jobs)",
+                (row["id"],),
+            ).fetchone()
+        ):
+            return reason + " 本组未提交，请核对当前附件后重发。"
+        if any("upload" in ref for ref in left):
+            if not self.inbox or self.inbox.claimed != row["id"] or self.inbox.content is None:
+                return reason
+            self.inbox.retain(until)
+        group = digest("retry:" + row["source"])
+        batch = {
+            "source": row["source"],
+            "group": group,
+            "refs": left,
+            "until": until,
+            "binding": attachments.binding_for(self.target, account),
+            "issues": [reason + " 其余附件将在提问后重新读取。"],
+        }
+        self.store.put(attachments.KEY, batch)
+        _LOG.info("magpiex_media stage=batch reason=waiting_choice count=%d", len(left))
+        return attachments.partial_notice(batch, can_upload=bool(self.inbox))
+
+    def result(
+        self, row, data, *, answer=None, error=None, jpeg=None, office=None, timing=None, failed_index=None
+    ):
         mid = row["id"]
         ts = storage.now()
         with self.db:
@@ -421,6 +555,8 @@ class CloudQueue:
                 state = "unknown" if error in ("unknown", "interrupted", "approval") else "failed"
                 self._finish(mid, "running", state, error)
             else:
+                if failed_index is not None:
+                    answer = self._recover_attachments(row, data, failed_index, answer)
                 text = reply_text(answer, self.elapsed_footer(row, data))
                 echo = None if data.get("attachments") else _ECHO.fullmatch(data["text"])
                 if not text or (echo and text != echo[1]):
@@ -434,6 +570,10 @@ class CloudQueue:
                         "⏰ " + data["schedule_id"] + " · " + answer, self.elapsed_footer(row, data)
                     )
                 payload["answer"] = text
+                if failed_index is not None:
+                    pending = self.store.get(attachments.KEY)
+                    if pending and pending["source"] == row["source"]:
+                        payload["receipt_until"] = pending["until"]
                 if timing:
                     payload["timing"] = timing
                 if office and self.direct_tasks and data.get("direct_task") and not echo:

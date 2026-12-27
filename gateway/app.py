@@ -20,6 +20,7 @@ from .cloud_cli import CloudCLI
 from .cloud_queue import AGENT, CloudQueue
 from .delivery import Delivery
 from .demo import simulate
+from .document_inbox import DocumentInbox
 from .ilink import ILink, ILinkError, SessionExpired
 from .image_result import ImageResult
 from .oauth import OAuth
@@ -188,6 +189,7 @@ def create_app(settings=None, *, transport=None, delivery=None, workers=True):
                 gateway.office_result = OfficeResult(cloud.target, gateway.av.public.public_bytes_raw())
                 gateway.ilink.native_voice = True
                 cloud.enable_direct()
+                cloud.inbox = DocumentInbox(origin, cloud)
 
                 runner.timeout = 600  # Image generation may take several minutes.
         for removed in removed_routes:
@@ -229,6 +231,8 @@ def create_app(settings=None, *, transport=None, delivery=None, workers=True):
                 task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
             await gateway.prefetch.close()
+            if gateway.cloud and gateway.cloud.inbox:
+                gateway.cloud.inbox.clear()
             if device:
                 await device.close()
             if http:
@@ -287,6 +291,24 @@ def create_app(settings=None, *, transport=None, delivery=None, workers=True):
     @app.get("/ui.js")
     async def script():
         return FileResponse(STATIC / "ui.js", media_type="text/javascript")
+
+    if gateway.cloud and gateway.cloud.inbox:
+
+        @app.get("/attach")
+        async def attach_page():
+            return FileResponse(STATIC / "attach.html")
+
+        @app.get("/attach.css")
+        async def attach_css():
+            return FileResponse(STATIC / "attach.css", media_type="text/css")
+
+        @app.get("/attach.js")
+        async def attach_script():
+            return FileResponse(STATIC / "attach.js", media_type="text/javascript")
+
+        @app.post("/attach")
+        async def attach_document(request: Request):
+            return Response(status_code=await gateway.cloud.inbox.receive(request))
 
     if gateway.av:
 

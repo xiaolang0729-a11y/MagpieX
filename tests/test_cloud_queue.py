@@ -371,3 +371,22 @@ def test_cloud_cannot_silently_remove_other_live_subscriptions(tmp_path):
         create_app(cfg, workers=False)
     with TestClient(create_app(combined, workers=False)) as second:
         assert second.app.state.gateway.store.active("research")["id"] == "preserve-me"
+
+
+@pytest.mark.parametrize("switch", ["bot", "thread", "renew"])
+def test_expiry_history_is_scoped_without_losing_deduplication(rig, switch):
+    restart, runner, _, clock = rig
+    gw = restart()
+    (mid,) = ingest(gw, inbound(73))
+    clock[0] += WAIT_LIMIT + 1
+    gw.store.cleanup()
+    if switch == "thread":
+        runner.thread_id = str(uuid4())
+        gw = restart()
+    elif switch == "bot":
+        gw.store.renew(dict(OWNER, bot_id="replacement@im.bot"))
+    else:
+        gw.store.renew(OWNER)
+    row = gw.store.db.execute("SELECT state,error,data FROM cloud_jobs WHERE id=?", (mid,)).fetchone()
+    assert tuple(row) == ("failed", "expired" if switch == "renew" else "route_changed", None)
+    assert not ingest(gw, inbound(73))

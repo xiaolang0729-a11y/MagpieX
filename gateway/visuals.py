@@ -6,8 +6,12 @@ from io import BytesIO
 _MAX_INPUT = 10 * 1024**2
 _MAX_OUTPUT = 900 * 1024
 _MAX_PIXELS = 20_000_000
+# Includes the 5712 x 4284 stills produced by 24 MP iPhone cameras.
+_HEIF_PIXELS = 24_500_000
 # WebP decoding retains several full-size buffers in the worker's address space.
 _WEBP_PIXELS = 12_000_000
+_HEIF_STILL = {b"heic", b"heix"}
+_HEIF_EXCLUDED = {b"msf1", b"hevc", b"hevx", b"hevm", b"hevs", b"avif", b"avis"}
 # Seek close to the requested points. Avoid a full scan even on clips with long GOPs.
 _POINTS = (0, 25, 50, 75, 95)
 _BRANDS = {
@@ -23,7 +27,17 @@ _BRANDS = {
     b"qt  ",
     b"M4V ",
 }
-_BAD_IMAGE = "图片无法读取。请发送静态 JPEG、PNG（最多 2000 万像素）或 WebP（最多 1200 万像素）。"
+_BAD_IMAGE = (
+    "图片无法读取。请发送静态 JPEG、PNG（最多 2000 万像素）、HEIC/HEIF（最多 2450 万像素）"
+    "或 WebP（最多 1200 万像素）。"
+)
+_IMAGE_ERRORS = {
+    "heif_limit": "图片无法读取。HEIC/HEIF 原图超过 2450 万像素或单边 16384 像素。请从微信「照片」发送缩小版。",
+    "heif_sequence": "图片无法读取。请导出为单张静态照片后发送。",
+    "heif_brand": "图片无法读取。该文件不属于支持的静态 HEIC/HEIF 编码，请从微信「照片」发送。",
+    "heif_decode": "图片无法读取。HEIC/HEIF 主图解码失败，请从微信「照片」发送或转换成 JPEG。",
+    "heif_memory": "图片无法读取。HEIC/HEIF 解码所需内存过大，请从微信「照片」发送缩小版。",
+}
 _BAD_VIDEO = "视频无法读取。请发送 60 秒内的 MP4 或 MOV，使用 H.264 或 HEVC，分辨率不超过 1080p。"
 _BAD_AUDIO = (
     "音频无法读取。请发送 60 秒内的单声道或双声道 MP3、M4A（AAC）或 WAV（PCM），不含封面或其他轨道。"
@@ -33,6 +47,14 @@ _AUDIO_FORMATS = {
     ".mp3": ("mp3", ("mp3", "mp3float")),
     ".wav": ("wav", ("pcm_u8", "pcm_s16le", "pcm_s24le", "pcm_s32le", "pcm_f32le")),
 }
+
+
+class ImageFailure(ValueError):
+    """Only predefined categories and messages may cross the sandbox boundary."""
+
+    def __init__(self, reason):
+        self.reason = reason
+        super().__init__(_IMAGE_ERRORS[reason])
 
 
 def _encode(rgb, limit):
@@ -48,16 +70,49 @@ def _encode(rgb, limit):
     raise ValueError
 
 
+def _open_image(payload):
+    from PIL import Image
+
+    if payload[4:8] != b"ftyp":
+        return Image.open(BytesIO(payload), formats=("JPEG", "PNG", "WEBP"))
+
+    # Bound the brand list and distinguish HEVC stills from timed sequences, AVIF and movies.
+    size = int.from_bytes(payload[:4], "big")
+    major = payload[8:12]
+    if not 16 <= size <= min(len(payload), 1024) or size % 4 or major not in _HEIF_STILL | {b"mif1"}:
+        raise ImageFailure("heif_brand")
+    brands = {payload[i : i + 4] for i in range(16, size, 4)} | {major}
+    if not brands & _HEIF_STILL or brands & _HEIF_EXCLUDED:
+        raise ImageFailure("heif_brand")
+
+    # This worker handles one file. Keep libheif's security limits, skip auxiliary
+    # surfaces and decode tiles serially within the existing address-space cap.
+    from pillow_heif import HeifImageFile, options
+
+    options.DECODE_THREADS = 0
+    options.THUMBNAILS = options.DEPTH_IMAGES = options.AUX_IMAGES = False
+    return HeifImageFile(BytesIO(payload))
+
+
 def _image(payload):
     from PIL import Image, ImageOps
 
-    with Image.open(BytesIO(payload), formats=("JPEG", "PNG", "WEBP")) as image:
-        if (
-            image.width * image.height > (_WEBP_PIXELS if image.format == "WEBP" else _MAX_PIXELS)
-            or max(image.size) > 16384
-            or getattr(image, "is_animated", False)
-        ):
+    with _open_image(payload) as image:
+        limit = {"HEIF": _HEIF_PIXELS, "WEBP": _WEBP_PIXELS}.get(image.format, _MAX_PIXELS)
+        if image.width * image.height > limit or max(image.size) > 16384:
+            if image.format == "HEIF":
+                raise ImageFailure("heif_limit")
             raise ValueError
+        if getattr(image, "is_animated", False):
+            if image.format == "HEIF":
+                raise ImageFailure("heif_sequence")
+            raise ValueError
+        if image.format == "HEIF":
+            # libheif may revise dimensions at decode time. Refuse inconsistent headers.
+            declared = image.size
+            image.load()
+            if image.size != declared:
+                raise ValueError
         image.thumbnail((1920, 1920), Image.Resampling.LANCZOS)
         ImageOps.exif_transpose(image, in_place=True)
         if "A" in image.getbands() or "transparency" in image.info:
@@ -255,7 +310,15 @@ def extract_visual(payload: bytes, kind: str, *, preview="full") -> tuple[str, l
             if kind in _AUDIO_FORMATS:
                 return _audio(payload, kind)
             return _image(payload) if kind == "image" else _video(payload, preview)
-    except Exception:  # noqa: BLE001 - redact all third-party decoder errors
+    except ImageFailure:
+        raise
+    except Exception as exc:  # noqa: BLE001 - redact all third-party decoder errors
+        if kind == "image" and payload[4:8] == b"ftyp":
+            if isinstance(exc, MemoryError) or (
+                isinstance(exc, RuntimeError) and str(exc).startswith("Memory allocation error:")
+            ):
+                raise ImageFailure("heif_memory") from None
+            raise ImageFailure("heif_decode") from None
         # Library diagnostics may contain raw data, paths or untrusted metadata.
         error = {"image": _BAD_IMAGE, "video": _BAD_VIDEO}.get(kind, _BAD_AUDIO)
         raise ValueError(error) from None

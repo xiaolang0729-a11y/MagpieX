@@ -55,9 +55,17 @@ Check the target fingerprint against the one printed by the installer. On Render
 
 Copying the test command starts a two-minute check for a new accepted reply. Another task can produce that signal. The dashboard cannot confirm what reached your device. Forward the [sample PDF](examples/sample-quote.pdf) as one file and ask how much it costs to order at least 100 notebooks. Expect three cartons, 144 notebooks and $720 before freight. Then ask a follow-up.
 
+## Reading a forwarded file
+
+Send up to three separate attachments. Check the numbered receipt, then ask within five minutes. The receipt confirms registration. Download and decoding happen after your question.
+
+- **Missing download information** — A file card can display a name and size while the original is unavailable. Try quoting that one document or photo file with a text question. This works if WeChat supplies the download information or the quote uniquely identifies a pending file in the same chat. Quoting selects only that file. Otherwise send a saved original from your phone.
+- **Incomplete group** — Send `/status` and check the current list. Resend a missing item if space remains. To proceed with the list, send `仅处理已收 Summarize each file` with a space before your question. Alternatively send `继续处理` and then ask again. Use `/cancel` to discard pending files.
+- **Size and content** — A document and any group containing one must each fit within 30 MiB. Other files are limited to 10 MiB each, with a 20 MiB total for groups without documents. Use native document formats. Older DOC, XLS and PPT files require the original extension. Presentation previews cover text on visible slides within the first 32 slides. For charts or layout, include a screenshot.
+
 ## Optional workspace pairing
 
-Basic image and document previews work without pairing. To use video sound or receive new works, prepare your own HTTPS origin without a port, path or trailing slash. For Docker, use a trusted reverse proxy and set `PUBLIC_URL` to that origin. Avoid logging headers or request bodies. Ensure uploads fit the proxy limits.
+Basic image and document previews work without pairing. To use video sound or receive new works, prepare your own HTTPS origin without a port, path or trailing slash. For Docker, use a trusted reverse proxy and set `PUBLIC_URL` to that origin. Avoid logging headers or request bodies. For the document fallback, allow up to 30 MiB on `POST /attach`. Preserve `Origin` and `Content-Length`, and check whether the proxy buffers uploads to disk.
 
 1. In the target Codex workspace, use the same source revision. It needs Linux, writable `/workspace` and `/dev/shm`, a platform-provided `CODEX_THREAD_ID`, system Python 3 with cryptography 40+, FFmpeg 7+, ffprobe and prlimit. Check which media tools are available in the session.
 2. In that workspace's private terminal, run the following after replacing the example origin.
@@ -76,6 +84,10 @@ Basic image and document previews work without pairing. To use video sound or re
 ```
 
 Look for **直接处理** in the dashboard. Verify file delivery on your phone with non-sensitive samples. Voice without a transcript can require [additional offline speech setup](PRODUCTION.md#可选的语音听写). A workspace reset requires re-pairing and updating the gateway setting. Use an independent workspace if changing the target session or domain.
+
+### Optional document upload
+
+In paired **直接处理** mode, send `补传文件` in the same private chat. Open only your own HTTPS gateway's `/attach` page and enter the single-use code there. Never share it or enter an admin key. The code expires in five minutes. Upload one supported document and ask within five minutes of completion. To add it to an incomplete group, leave a free slot and check `/status` before confirming. The gateway holds uploaded bytes in memory. Restarting invalidates the code and any pending upload.
 
 ## Troubleshooting and recovery
 

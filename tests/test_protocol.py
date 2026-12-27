@@ -74,6 +74,8 @@ def accept(gw):
 
 def test_discovery_status_and_subscriptions(gw):
     init = run(gw.dispatch("initialize", {"protocolVersion": "2025-06-18"}))
+    assert init["serverInfo"]["name"] == "magpiex"
+    assert init["serverInfo"]["title"] == "MagpieX"
     assert init["capabilities"] == {"tools": {}, "events": {}}
     events = run(gw.dispatch("events/list", {}))["events"]
     assert len(events) == 1 and events[0]["name"] == EVENT
@@ -264,3 +266,17 @@ def test_skip_backlog_before_subscription_even_on_refresh(gw):
     gw.ilink.poll.return_value = "cursor-3", [{**MSG, "id": "43", "sent_ms": first + 1}]
     run(gw.poll_once())
     assert run(gw.deliver_once())
+
+
+def test_old_pending_subscription_is_rescreened_before_callback(gw):
+    sub(gw)
+    assert run(gw.poll_once())
+    row = gw.store.pending()
+    data = gw.store.open(row["data"])
+    data["text"] = "device_code=example"
+    with gw.store.db:
+        gw.store.db.execute("UPDATE jobs SET data=? WHERE id=?", (gw.store.seal(data), row["id"]))
+    assert run(gw.deliver_once())
+    gw.delivery.send.assert_not_awaited()
+    assert gw.store.pending() is None
+    assert not run(gw.deliver_once())

@@ -10,6 +10,7 @@ from collections import deque
 from hashlib import sha256
 from uuid import UUID
 
+from . import attachments
 from . import store as storage
 from .ilink import ILinkError, SessionExpired
 
@@ -17,6 +18,7 @@ BLOCKED_AFTER = 0.5
 TYPING_RETRY = 2
 TYPING_INTERVAL = 5
 SEND_LIMIT = 2.0
+RECENT_EXPIRY = 30 * 60
 PHASES = {
     "preparing": "正在读取附件",
     "connecting": "正在连接 Codex",
@@ -176,28 +178,55 @@ class Feedback:
         if row["error"] == "busy":
             return "原会话正在处理其他任务，已排队，无需重发"
         ahead = self.db.execute(
-            "SELECT count(*) FROM cloud_jobs WHERE state IN ('running','queued') AND rowid<?",
-            (row["rowid"],),
+            """SELECT count(*) FROM cloud_jobs WHERE rowid<?
+               AND (state='running' OR (state='queued' AND created>?))""",
+            (row["rowid"], storage.now() - storage.CLOUD_WAIT_LIMIT),
         ).fetchone()[0]
         return f"已排队，前面还有 {ahead} 个任务" if ahead else "正在等待 Codex 接手"
 
+    def _recent_expiries(self, now):
+        # Only aggregate counts. The original messages are scrubbed on expiry.
+        # Include jobs whose deadline just elapsed before the next cleanup pass.
+        bound = self.gw.store.get("bound_ms")
+        if not bound:
+            return 0
+        since = max(bound, self.gw.cloud.start_ms) // 1000
+        cutoff = now - storage.CLOUD_WAIT_LIMIT
+        return self.db.execute(
+            """SELECT count(*) FROM cloud_jobs WHERE created>=:since AND (
+                (state='failed' AND error='expired' AND updated>:now-:window AND updated<=:now)
+                OR (state IN ('review','queued') AND created>:cutoff-:window AND created<=:cutoff)
+                OR (state='ready' AND updated>:cutoff-:window AND updated<=:cutoff))""",
+            {"since": since, "now": now, "cutoff": cutoff, "window": RECENT_EXPIRY},
+        ).fetchone()[0]
+
     def summary(self):
+        now = storage.now()
         rows = self.db.execute(
-            "SELECT rowid,id,created,state,error FROM cloud_jobs "
-            "WHERE state IN ('running','queued','review') ORDER BY state='running' DESC,state='review',rowid"
+            """SELECT rowid,id,created,state,error FROM cloud_jobs
+               WHERE state='running' OR (state IN ('queued','review') AND created>?)
+               ORDER BY state='running' DESC,state='review',rowid""",
+            (now - storage.CLOUD_WAIT_LIMIT,),
         ).fetchall()
         pending = self.gw.store.get("pending_media")
         if rows:
             row = rows[0]
             total = sum(r["state"] == "queued" for r in rows)
             review = sum(r["state"] == "review" for r in rows)
-            seconds = max(0, storage.now() - row["created"])
+            seconds = max(0, now - row["created"])
             text = f"#{run_id(row['id'])[:4]} {self.progress(row)}。距收到任务已过 {seconds} 秒。"
             text += f"\n排队 {total} 个，待审核 {review} 个。"
         else:
             text = "目前没有正在处理或排队的微信任务。"
-        if pending and pending["until"] > storage.now():
-            text += f"\n另有 {len(pending['refs'])} 个附件等你提问。"
+        if count := self._recent_expiries(now):
+            text += f"\n最近 {RECENT_EXPIRY // 60} 分钟有 {count} 条任务或待发回复已过期，请先在原 Codex 会话核对结果。"
+        if pending and pending["until"] > now:
+            if pending.get("issues"):
+                text += "\n" + attachments.partial_notice(pending, can_upload=bool(self.gw.cloud.inbox))
+            elif any("upload" in ref for ref in pending["refs"]):
+                text += f"\n另有 {len(pending['refs'])} 个附件等你提问，含已补传的文档。"
+            else:
+                text += f"\n另有 {len(pending['refs'])} 个附件等你提问，尚未下载。"
         return text
 
     def details(self, mid):

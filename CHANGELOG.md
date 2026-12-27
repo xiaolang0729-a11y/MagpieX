@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.2.0 · 2026-12-27
+
+### Working with files in WeChat
+
+- Check the type and order of pending attachments before asking. If one file fails, the gateway can keep the others for your review. In paired direct mode, this can also work after a download or preview fails. [Review the list or resend an item](README.md#if-a-file-is-missing).
+- Quote a single document or a photo sent as a file. The gateway can match a later complete delivery to the original card. In paired direct mode, request a one-time upload for one document on your own HTTPS gateway.
+- Read text from DOC, XLS, PPT and PPTX files. Preview still HEIC/HEIF photos up to 24.5 megapixels. The document limit is now 30 MiB, including the other files in the same batch.
+- Retry temporary download errors and distinguish missing download information from unsupported formats. File diagnostics record categories and size ranges without recording filenames or download links.
+
+### Reliability and upgrades
+
+- Treat ambiguous send acknowledgements as uncertain and avoid automatic duplicate replies. Check recent expirations with `/status`.
+- Require confirmation before a new schedule's first run. Keep local reminders available when Codex needs a new login.
+- Rebuild the gateway with the updated media dependencies. Keep the existing data volume, configuration and pairing. Use [the validation guide](VALIDATION.md) to check your own setup.
+
+A file card alone may lack the information needed to download the original. Verify forwarded files with your own WeChat client.
+
 ## v0.1.0 · 2026-12-26
 
 First release. Connect one private WeChat chat to one existing Codex cloud session.

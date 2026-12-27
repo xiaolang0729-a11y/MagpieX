@@ -73,15 +73,21 @@ files. Native libraries and transitive dependencies have additional terms.
 | python-multipart | Apache-2.0 |
 | av (PyAV) | BSD-3-Clause for the binding |
 | defusedxml | PSF License |
+| olefile | BSD, with additional PIL terms in `LICENSE.txt` |
 | Pillow | MIT-CMU |
+| pillow-heif | BSD-3-Clause source, GPLv2 wheels per `LICENSES_bundled.txt` in 1.9.0 |
 | pypdfium2 | BSD-3-Clause, Apache-2.0 and bundled dependency licenses |
 | silk-python | BSD as declared in its package metadata |
+| xlrd | BSD, with two notices in the package's `LICENSE` |
 
 The production build downloads [OpenAI Codex CLI](https://github.com/openai/codex)
 (Apache-2.0) and extracts the executable. The optional offline speech setup
 uses [faster-whisper](https://github.com/SYSTRAN/faster-whisper) and
 [Systran/faster-whisper-small](https://huggingface.co/Systran/faster-whisper-small).
-Media processing can also use system FFmpeg tools.
+Media processing can also use system FFmpeg tools. The production build
+installs a pillow-heif wheel separately. Its bundled library notices include
+libheif and libde265 (LGPLv3) and x265 (GPLv2). Review the notices in the
+exact wheel you install before redistributing an image.
 
 Before distributing a built image or a binary bundle, inventory the actual
 artifacts, include the licenses and applicable notices for the CLI, base

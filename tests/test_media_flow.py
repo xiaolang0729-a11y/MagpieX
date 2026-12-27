@@ -61,7 +61,8 @@ def test_restart_and_protected_media_into_one_pinned_cloud_turn(production):
         assert status.json()["cloud"]["media"]["count"] == 2
         assert "隐私文件名" not in status.text and PARAM not in status.text
         deliver(c, gw)
-        assert len(wx.sent) == 1 and "2 个附件" in wx.sent[0][1]
+        assert len(wx.sent) == 1 and "2 个附件的信息" in wx.sent[0][1]
+        assert "提问后才下载" in wx.sent[0][1] and "用文字提问" in wx.sent[0][1]
     raw = (home.parent / "gateway" / "gateway.db").read_bytes()
     assert all(secret.encode() not in raw for secret in [PARAM, KEY.hex(), "隐私文件名"])
     wx.messages = [incoming(5, CSV), message(6, "请对比图表"), message(6, "第二次")]
@@ -212,6 +213,11 @@ def test_invalid_batches_never_submit_partial_queries(production):
             wx.sent, ["最多", "转写", "不支持", "凭据", "无法读取", "下载失败", "下载失败"], strict=True
         ):
             assert fragment in reply and "do-not-print" not in reply and "private ticket" not in reply
+            if fragment == "下载失败":
+                assert "下载原件" in reply and "「文件」App" in reply
+                assert all(text in reply for text in ("10 MiB", "20 MiB", "30 MiB", "「文件」发送"))
+                assert "补传文件" not in reply
+                assert "已过期" not in reply and "已重试" not in reply
 
 
 def test_disconnect_during_fetch_purges_submission(production):

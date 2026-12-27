@@ -77,7 +77,7 @@ def test_reduced_limit_bypasses_prefetch():
 
 
 @pytest.mark.parametrize("error", ["transport", "timeout", "invalid", "unexpected"])
-def test_failed_prefetch_does_not_retry_or_expose_details(monkeypatch, error):
+def test_failed_prefetch_does_not_retry_or_expose_details(monkeypatch, error, caplog):
     async def scenario():
         async def fetch(*args):
             if error == "timeout":
@@ -99,6 +99,9 @@ def test_failed_prefetch_does_not_retry_or_expose_details(monkeypatch, error):
         await slot.close()
 
     asyncio.run(scenario())
+    assert "private" not in caplog.text
+    if error == "timeout":
+        assert "stage=download reason=deadline" in caplog.text
 
 
 @pytest.mark.parametrize("action", ["caller", "revoke", "close", "replace"])

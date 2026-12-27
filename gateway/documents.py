@@ -15,6 +15,8 @@ from contextlib import closing
 
 from defusedxml import ElementTree
 
+from .media_limits import MAX_DOCUMENT_BYTES
+
 MAX_CHARS = 16_000
 MAX_PAGES = 32
 MAX_IMAGES = 4
@@ -175,10 +177,35 @@ def _office(payload, suffix, out):
             for part in types
         ):
             raise _Rejected(_UNSAFE)
+        roots = {"word/document.xml": ".docx", "xl/workbook.xml": ".xlsx", "ppt/presentation.xml": ".pptx"}
+        matches = roots.keys() & set(archive.namelist())
+        if len(matches) != 1:
+            raise _Rejected(_BAD_PACKAGE)
+        actual = roots[matches.pop()]
+        if suffix not in ("detect", actual):
+            raise _Rejected(_BAD_PACKAGE)
+        suffix = actual
         if suffix == ".docx":
             _word(archive, out)
+        elif suffix == ".pptx":
+            from .presentation_input import pptx
+
+            pptx(archive, out)
         else:
             _workbook(archive, out)
+        return suffix
+
+
+def detect_office(payload):
+    """Read an extensionless Office file only inside the sandbox, with the usual ZIP/XML limits."""
+    out = _Preview()
+    try:
+        kind = _office(payload, "detect", out)
+        return kind, out.finish()
+    except _Rejected:
+        raise
+    except Exception:  # noqa: BLE001 - never return raw XML/ZIP diagnostics.
+        raise ValueError(_BAD_PACKAGE) from None
 
 
 def _word(archive, out):
@@ -355,18 +382,26 @@ def extract_document(payload: bytes, suffix: str) -> tuple[str, list[bytes]]:
     """Return untrusted preview text and JPEG previews. Errors never include document text."""
     if not isinstance(payload, bytes) or not payload:
         raise _Rejected(_EMPTY)
-    if len(payload) > 10 * MIB:
-        raise _Rejected("文件超过 10 MB，请拆分后重发。")
+    if len(payload) > MAX_DOCUMENT_BYTES:
+        raise _Rejected("文档超过 30 MiB，请拆分后重发。")
     out = _Preview()
     try:
         if suffix == ".pdf":
             _pdf(payload, out)
-        elif suffix in (".docx", ".xlsx"):
+        elif suffix in (".docx", ".xlsx", ".pptx"):
             _office(payload, suffix, out)
+        elif suffix in (".doc", ".xls"):
+            from .legacy_office import extract_legacy
+
+            extract_legacy(payload, suffix, out)
+        elif suffix == ".ppt":
+            from .presentation_input import ppt
+
+            ppt(payload, out)
         elif suffix in (".txt", ".csv"):
             _plain(payload, suffix, out)
         else:
-            raise _Rejected("暂支持 PDF、DOCX、XLSX、CSV 和 TXT，请转换格式后重发。")
+            raise _Rejected("暂支持 PDF、DOC/DOCX、XLS/XLSX、PPT/PPTX、CSV 和 TXT，请转换格式后重发。")
         return out.finish()
     except _Rejected:
         raise

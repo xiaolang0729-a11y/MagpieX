@@ -66,7 +66,8 @@ COPY requirements-media.txt ./
 RUN --mount=type=secret,id=build_ca \
     if [ -f /run/secrets/build_ca ]; then export PIP_CERT=/run/secrets/build_ca; fi && \
     pip install --only-binary=:all: --no-cache-dir --disable-pip-version-check -r requirements-media.txt && \
-    python -c "import av, ctypes, defusedxml, pypdfium2; from PIL import Image; from pysilk.backends.cffi._silk import ffi, lib; ctypes.CDLL('libseccomp.so.2')"
+    python -c "import av, ctypes, defusedxml, olefile, pypdfium2, xlrd; from PIL import Image; from pysilk.backends.cffi._silk import ffi, lib; ctypes.CDLL('libseccomp.so.2')" && \
+    python -c "import pillow_heif; assert 'libde265' in pillow_heif.libheif_info()['decoders']"
 
 # Install only the allow-listed runtime in a single layer. This also avoids
 # three full copies of the CLI on Docker daemons that use the vfs driver.
@@ -74,7 +75,8 @@ RUN --mount=type=bind,source=gateway,target=/src,ro \
     --mount=type=bind,source=tools,target=/helpers,ro \
     mkdir -p /app/gateway/static /app/tools \
     && install -m 0644 /src/*.py /app/gateway/ \
-    && install -m 0644 /src/static/index.html /src/static/ui.js /src/static/ui.css /app/gateway/static/ \
+    && install -m 0644 /src/static/index.html /src/static/ui.js /src/static/ui.css \
+        /src/static/attach.html /src/static/attach.js /src/static/attach.css /app/gateway/static/ \
     && install -m 0644 /helpers/prepare_runtime.py /app/tools/
 
 # Start as root only to prepare the two private directories and relinquish privileges.

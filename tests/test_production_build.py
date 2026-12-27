@@ -141,3 +141,12 @@ def test_codex_package_is_pinned_before_extraction_and_no_broad_copy():
     assert "package/vendor/x86_64-unknown-linux-musl/bin/codex" in text
     assert not any(line.startswith(("VOLUME ", "ADD ", "COPY . ")) for line in text.splitlines())
     assert (ROOT / ".dockerignore").read_text().splitlines()[1] == "**"
+
+
+def test_paired_upload_assets_survive_the_container_allowlist():
+    build = (ROOT / "Dockerfile.production").read_text()
+    rules = (ROOT / ".dockerignore").read_text().splitlines()
+    for filename in ("attach.html", "attach.js", "attach.css"):
+        assert (ROOT / "gateway" / "static" / filename).is_file()
+        assert f"!gateway/static/{filename}" in rules
+        assert f"/src/static/{filename}" in build

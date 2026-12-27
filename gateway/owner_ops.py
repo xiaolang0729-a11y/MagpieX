@@ -16,9 +16,16 @@ INVALID = "这条确认已过期、已处理或编号不匹配。没有执行新
 HELP = (
     "只在本人私聊中发文字。发「定时帮助」查看定时任务用法，发「排队列表」查看尚未运行的任务。"
     "发「取消排队 Q编号」或「清空排队」可申请撤销。\n"
-    "核对对象与影响后，复制回复完整的批准或拒绝指令，5 分钟内有效。新申请替代旧申请。"
+    "核对对象与影响后，复制回复完整的批准或拒绝指令。有效期最长 5 分钟，以卡片截止时间为准。新申请替代旧申请。"
     "付款、授权、修改外部系统或给别人发消息仍须回原 Codex 会话确认。"
 )
+
+
+def _deadline(action, until):
+    # Match ScheduleBook._check. Repeating schedules can resume after a missed occurrence.
+    if action["op"] == "create" or (action["op"] == "resume" and not action["period"]):
+        return min(until, action["due"])
+    return until
 
 
 def clear(store, *, schedules=False):
@@ -43,8 +50,15 @@ class OwnerOps:
             )
         )
 
-    def _pending(self):
+    def _approval(self):
         record = self.store.get("owner_approval")
+        if record:
+            # Also bound the lifetime of pre-upgrade approvals already stored on disk.
+            record["until"] = _deadline(record["action"], record["until"])
+        return record
+
+    def _pending(self):
+        record = self._approval()
         if record and record["until"] > storage.now():
             return record
         return None
@@ -54,7 +68,7 @@ class OwnerOps:
         return {"active": self.book.count(), "approval_until": pending["until"] if pending else 0}
 
     def expire(self):
-        pending = self.store.get("owner_approval")
+        pending = self._approval()
         if pending and pending["until"] <= storage.now():
             self._discard()
 
@@ -174,9 +188,12 @@ class OwnerOps:
         if len(detail) > 1200 or looks_sensitive(detail):
             return "操作说明过长或包含敏感信息，未发起审批，请检查后重试。"
         now = storage.now()
+        until = _deadline(action, now + LIFE)
+        if until <= now:
+            return "设定的时间已过，请重发未来的时间。"
         record = {
             "at": now,
-            "until": now + LIFE,
+            "until": until,
             "scope": self.scope(account),
             "action": action,
             "code": secrets.token_hex(5).upper(),

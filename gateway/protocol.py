@@ -12,13 +12,14 @@ from .cloud_queue import reply_text
 from .delivery import DeliveryError
 from .feedback import Feedback, run_id, wait_event
 from .ilink import ILinkError, SessionExpired
-from .media_pipeline import MediaError, prepare
+from .media_pipeline import UNAVAILABLE, MediaError, prepare
+from .policy import looks_sensitive
 from .prefetch import Prefetch
 from .store import CLOUD_WAIT_LIMIT, StateError, new_id, now
 
 EVENT = "wechat.message"
 VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26")
-INFO = {"name": "magpiex", "version": "1.0.0"}
+INFO = {"name": "magpiex", "title": "MagpieX", "version": "0.2.0"}
 CAPS = {"tools": {}, "events": {}}
 
 
@@ -125,6 +126,15 @@ class Gateway:
         if self.feedback and accepted:
             self.feedback.accept(accepted)
             self._prefetch_next()
+        # Both automatic and manual login checks wake workers without submitting jobs.
+        if (
+            not accepted
+            and self.cloud
+            and self.cloud.controls
+            and self.device
+            and self.device.state == "signed_in"
+        ):
+            self.cloud.controls.changed.set()
         self.run_event.set()
         self.send_event.set()
 
@@ -151,6 +161,8 @@ class Gateway:
 
     def revoke_media(self):
         self.prefetch.cancel()
+        if self.cloud and self.cloud.inbox:
+            self.cloud.inbox.clear()
         if self.feedback:
             self.feedback.reset()
         self._busy_preview = None
@@ -345,6 +357,8 @@ class Gateway:
                             else {}
                         )
                         answer = data["answer"]
+                        if self.cloud.inbox and data.get("upload_offer"):
+                            answer = self.cloud.inbox.notice(data["upload_offer"], answer)
                         if "result_image" in data or "result_file" in data:
                             try:
                                 if "result_file" in data:
@@ -413,7 +427,7 @@ class Gateway:
             # Disconnect purges the row. A late result can only update its original running job.
             if self.feedback:
                 self.feedback.start(row["id"], data)
-            error = jpeg = office = None
+            error = jpeg = office = failed_index = None
             try:
                 media = {}
                 if data.get("attachments"):
@@ -425,6 +439,8 @@ class Gateway:
                         originals = [] if self.av else None
                         refs = data["attachments"]
                         source = self.prefetch.take(self.ilink, generation, row["id"], refs)
+                        if self.cloud.inbox and any("upload" in ref for ref in refs):
+                            source = self.cloud.inbox.reader(source)
                         parts, images = await prepare(source, refs, originals=originals)
                     # A disconnect, rebind or session expiry during download must
                     # not allow a late attachment to start a turn.
@@ -474,6 +490,10 @@ class Gateway:
                 jpeg = office = None
                 # The error is a fixed local notice. No partial batch was submitted.
                 answer = str(exc)
+                if self.cloud.inbox and answer == UNAVAILABLE and len(data.get("attachments", [])) == 1:
+                    answer += "也可发「补传文件」补传一份文档。"
+                if not media and generation == self.generation and self.poll_state != "expired":
+                    failed_index = exc.failed_index
             except CloudError as exc:
                 if (
                     exc.code == "busy"
@@ -500,7 +520,17 @@ class Gateway:
                 self.cloud.result(row, data, error=error)
             else:
                 timing = self.feedback.completed(row["id"], data) if self.feedback else None
-                self.cloud.result(row, data, answer=answer, jpeg=jpeg, office=office, timing=timing)
+                self.cloud.result(
+                    row,
+                    data,
+                    answer=answer,
+                    jpeg=jpeg,
+                    office=office,
+                    timing=timing,
+                    failed_index=failed_index,
+                )
+            if self.cloud.inbox and error not in ("busy", "auth"):
+                self.cloud.inbox.release(data.get("attachments", []))
             self.send_event.set()
             if self.feedback:
                 self.feedback.stop(row["id"])
@@ -530,14 +560,16 @@ class Gateway:
         controls = self.cloud.controls
         while True:
             controls.changed.clear()
-            connected = self.poll_state == "online"
-            if connected:
-                if created := self.cloud.due(allow_queries=self.device.state == "signed_in"):
+            if self.poll_state == "online":
+                allow_queries = self.device.state == "signed_in"
+                if created := self.cloud.due(allow_queries=allow_queries):
                     self.wake(created)
+                delay = controls.book.next_delay(allow_queries=allow_queries)
             else:
                 with self.store.db:
                     controls.expire()
-            await wait_event(controls.changed, controls.book.next_delay() if connected else 5)
+                delay = 5
+            await wait_event(controls.changed, delay)
 
     async def login_loop(self):
         """Pause unsubmitted turns while signed out. Never start an interactive login."""
@@ -552,6 +584,11 @@ class Gateway:
         row = self.store.pending()
         if not row:
             return False
+        # Older releases may have already admitted jobs covered by newer privacy rules.
+        message = self.store.open(row["data"])
+        if looks_sensitive(message["text"]):
+            self.store.record_delivery(row, "unsafe")
+            return True
         cfg = self.store.open(row["cfg"])
         payload = {
             "eventId": row["id"],
@@ -561,7 +598,7 @@ class Gateway:
             "data": {
                 "message_id": row["id"],
                 "agent": row["agent"],
-                "ticket": self.store.open(row["data"])["ticket"],
+                "ticket": message["ticket"],
             },
         }
         try:

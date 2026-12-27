@@ -1,6 +1,8 @@
 """Single-owner schedules, disposable clock/DB and local SQL callback only."""
 
+import asyncio
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
@@ -333,8 +335,6 @@ def test_repeat_resume_same_id_skips_overdue_and_never_revives_superseded_job(ri
 
 @pytest.mark.parametrize("text,ready", [("提醒我喝水", True), ("用一句话汇总科技新闻", False)])
 def test_confirm_then_queue_scoped_owner_delivery_and_no_ambiguous_retry(rig, text, ready):
-    from types import SimpleNamespace
-
     from gateway.cloud_queue import CloudQueue
 
     _, db, now, *_ = rig
@@ -398,6 +398,62 @@ def test_local_reminders_survive_cloud_logout_but_queries_need_login(rig):
     assert callback.call_args.args[0] == query["id"]
 
 
+def test_signed_out_next_delay_skips_queries_but_keeps_local_reminder(rig):
+    book, db, now, *_ = rig
+    apply(book, book.propose("定时 1分钟后 整理行业消息"))
+    apply(book, book.propose("定时 2分钟后 提醒我休息"))
+    now[0] += 90
+    assert book.next_delay() == 1
+    assert book.next_delay(allow_queries=False) == 30
+    with db.db:
+        db.put("cloud_auth_rejected", True)
+    assert book.next_delay() == 30
+    now[0] += 30
+    assert len(book.tick(new_job(db))) == 1
+    assert book.next_delay() == 60
+    now[0] += DAY
+    assert book.next_delay() == 60
+    with db.db:
+        db.put("cloud_auth_rejected", False)
+    assert not book.tick(new_job(db))
+    assert "错过已跳过" in book.propose("定时列表")
+
+
+def test_schedule_worker_wakes_on_login_and_runs_query_once(rig, monkeypatch):
+    from gateway.cloud_queue import CloudQueue
+    from gateway.protocol import Gateway
+
+    _, db, now, *_ = rig
+    cloud = CloudQueue(db, SimpleNamespace(thread_id="synthetic"), "auto", natural=True, production=True)
+    cloud.enable_direct()
+    gw = Gateway(db, ("codex",), None, None, cloud=cloud, device=SimpleNamespace(state="signed_out"))
+    gw.poll_state = "online"
+    book = cloud.controls.book
+    apply(book, book.propose("定时 1分钟后 整理行业消息"))
+    with db.db:
+        cloud.controls.remember(OWNER, "synthetic-context")
+    now[0] += 60
+    waits = []
+
+    async def wait_for_login(event, delay):
+        waits.append(delay)
+        assert not event.is_set()
+        if len(waits) == 1:
+            assert not cloud.status()["counts"]
+            gw.device.state = "signed_in"
+            gw.wake()
+            assert event.is_set()
+            return
+        raise asyncio.CancelledError
+
+    monkeypatch.setattr("gateway.protocol.wait_event", wait_for_login)
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(gw.schedule_loop())
+    assert waits == [60, 60]
+    assert cloud.status()["counts"] == {"queued": 1}
+    assert not cloud.due()
+
+
 def test_policy_change_still_allows_safe_removal(rig, monkeypatch):
     book, _db, _now, *_ = rig
     act = book.propose("定时 每天 08:00 整理行业消息")
@@ -408,3 +464,24 @@ def test_policy_change_still_allows_safe_removal(rig, monkeypatch):
     assert "行业" not in book.describe(removal)
     assert "已取消" in book.apply(removal)
     assert not book.count()
+
+
+def test_legacy_private_schedule_is_hidden_not_sent_and_can_be_cancelled(rig):
+    book, db, now, *_ = rig
+    act = book.propose("定时 每天 08:00 提醒我休息")
+    apply(book, act)
+    with db.db:
+        saved = db.get(KEY)
+        saved["tasks"][act["id"]]["text"] = "提醒我 device_code=example"
+        db.put(KEY, saved)
+    listing = book.propose("定时列表")
+    assert "内容已隐藏" in listing and "example" not in listing
+    now[0] = act["due"]
+    enqueue = new_job(db)
+    assert not book.tick(enqueue, allow_queries=False)
+    enqueue.assert_not_called()
+    assert "权限限制" in book.propose("定时列表")
+    removal = book.propose("取消定时 " + act["id"])
+    assert "example" not in book.describe(removal)
+    assert "已取消" in book.apply(removal)
+    assert not db.get(KEY)["tasks"]

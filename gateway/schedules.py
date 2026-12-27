@@ -154,11 +154,19 @@ class ScheduleBook:
             for t in self._book()["tasks"].values()
         )
 
-    def next_delay(self):
+    def _queries_enabled(self, allow_queries):
+        return allow_queries and not self.store.get("cloud_auth_rejected")
+
+    def next_delay(self, *, allow_queries=True):
         now = storage.now()
         tasks = self._book()["tasks"]
+        queries = self._queries_enabled(allow_queries)
         next_at = min(
-            (t.get("retry_at", t["due"]) for t in tasks.values() if t["state"] == "active"),
+            (
+                t.get("retry_at", t["due"])
+                for t in tasks.values()
+                if t["state"] == "active" and (queries or REMINDER.fullmatch(t["text"]))
+            ),
             default=now + 60,
         )
         return max(1, min(60, next_at - now))
@@ -347,7 +355,7 @@ class ScheduleBook:
             book, now = self._book(), storage.now()
             if not book["scope"] or self.store.get("wechat_expired"):
                 return []
-            queries = allow_queries and not self.store.get("cloud_auth_rejected")
+            queries = self._queries_enabled(allow_queries)
             dirty = False
             for sid, item in sorted(book["tasks"].items(), key=lambda p: p[1]["due"]):
                 if item["state"] != "active" or item.get("retry_at", item["due"]) > now:

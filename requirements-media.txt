@@ -1,5 +1,8 @@
 av==19.1.0
 defusedxml==0.7.1
+olefile==0.47
 Pillow==13.0.0
+pillow-heif==1.9.0
 pypdfium2==5.16.0
 silk-python==0.2.9
+xlrd==2.0.2

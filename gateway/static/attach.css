@@ -1,0 +1,99 @@
+:root {
+  font: 15px/1.6 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: #163732;
+  background: #f6f7f4;
+  --green: #0c433b;
+  --muted: #526b65;
+}
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(ellipse at 75% 0%, #e5efe9, transparent 50%);
+}
+main { margin: auto; width: min(92%, 450px); padding: clamp(20px, 6vh, 64px) 0 32px }
+header { display: flex; justify-content: center; margin-bottom: clamp(16px, 4vh, 34px) }
+header svg { width: 139px; height: auto }
+form, section {
+  border: 1px solid #dce4df;
+  background: white;
+  border-radius: 20px;
+  padding: clamp(19px, 5vw, 30px);
+  box-shadow: 0 8px 32px #17383308;
+}
+h1 { margin: 0 0 5px; font-size: 25px; line-height: 1.4 }
+p { margin: 0; color: var(--muted) }
+main :not(header) svg {
+  stroke: var(--green);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+#picker {
+  display: flex;
+  position: relative;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 21px 12px;
+  border: 1.5px dashed #87b8aa;
+  border-radius: 13px;
+  margin: 21px 0;
+  color: var(--green);
+  background: #f5fbf9;
+  overflow: hidden;
+}
+#picker:hover, #picker.dragging { background: #eaf8f2; border-color: var(--green) }
+#picker strong { font-size: 17px; margin: 6px 0 3px }
+#picker bdi { color: #173833; overflow-wrap: anywhere; max-width: 100%; font-size: 14px }
+#formats, #help { color: var(--muted); font-size: 13px }
+#file { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer }
+label[for="code"] { font-weight: 650 }
+#code, button { width: 100%; border-radius: 10px; font: inherit }
+#code {
+  display: block;
+  color: inherit;
+  background: #fafcfb;
+  border: 1px solid #b8cfc8;
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .15em;
+  padding: 10px 13px;
+  margin: 7px 0;
+}
+#code::placeholder { font-size: 16px; letter-spacing: 0; color: #70847e }
+#code:focus, button:focus-visible, #picker:focus-within { outline: 3px solid #76bdaa; outline-offset: 2px }
+button {
+  border: 0;
+  background: var(--green);
+  color: white;
+  margin-top: 21px;
+  padding: 12px;
+  font-size: 16px;
+  font-weight: 650;
+  cursor: pointer;
+}
+button:hover:enabled { background: #175e53 }
+button:disabled, #file:disabled { cursor: wait }
+button:disabled { background: #4e776b }
+#upload { margin-top: 15px; font-size: 14px; color: var(--green) }
+progress { display: block; width: 100%; height: 9px; accent-color: var(--green); margin-bottom: 6px }
+#error:not(:empty), noscript { margin-top: 14px; color: #a03333; font-size: 14px; display: block }
+#success { text-align: center; outline: none }
+#success h1 { margin: 12px 0 }
+#success p + p { margin-top: 12px }
+blockquote {
+  margin: 16px 0;
+  color: var(--green);
+  padding: 12px;
+  font-weight: 600;
+  border-radius: 12px;
+  background: #f2f7f4;
+}
+@media (max-height: 680px) {
+  main { padding-top: 14px }
+  header { margin-bottom: 12px }
+  #picker { margin: 15px 0; padding: 13px 10px }
+}

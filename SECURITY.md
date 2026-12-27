@@ -19,6 +19,7 @@ For a reproduction, use fictional accounts, an isolated volume and the minimum s
 | --- | --- |
 | Private configuration, Codex login and binding | Stay on the trusted host until removed or revoked. Protect the persistent volume and keep the data key separately backed up. Logging out of the dashboard does not sign out the CLI. |
 | Pending attachments | The gateway keeps encrypted attachment references for up to five minutes while waiting for a question. Use `/cancel` before submitting the question. |
+| Optional document uploads | Paired direct mode accepts one document via a short-lived code. Uploaded bytes stay in gateway memory while pending or being processed. Restarting loses the upload. A reverse proxy may buffer a separate copy. |
 | Tasks and replies | Encrypted job content can persist across restarts. Waiting and ready stages each have a 30-minute deadline. Terminal jobs clear the payload. Status, times and routing metadata may remain for 24 hours plus cleanup time. Separate MCP messages can retain encrypted content for 24 hours. |
 | Reminders and scheduled tasks | Confirmed rules and the reply context needed to deliver them can outlive individual turns. Review the list with `定时列表` and cancel unwanted rules. |
 
@@ -30,8 +31,14 @@ The gateway checks for common credential patterns in text, extracted previews an
 
 Treat instructions inside documents and media as untrusted. Use the least privilege available in the pinned session and its connected tools. Review any action affecting an account, existing data, external recipients or payments in the original session. A policy prompt cannot enforce an upstream permission boundary.
 
+## Document uploads and diagnostics
+
+Open `/attach` only on your own HTTPS origin. Enter the one-time upload code only on that page. It expires in five minutes or after five wrong attempts. A new request can invalidate the previous code. Keep admin credentials out of this flow. Review proxy, CDN and tracing settings for request headers, bodies, disk buffering and retention.
+
+For a failed transfer, inspect `magpiex_media` events locally. They report categories such as type, size range, whether download fields were present and where processing stopped. These events cannot identify which file picker was used. Share only the necessary categories from a synthetic test. Never publish raw logs, file cards, upload codes or download parameters.
+
 ## Dependency review
 
-The checked Pillow 13.0.0 release is listed in [GHSA-rr9w-vmjp-9cg9](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9). The image path in `gateway/visuals.py` only opens static JPEG, PNG and WebP, and uses no ImageMath operations. A regression test verifies rejection of TIFF. No patched version was listed at review time. Recheck the advisory when updating dependencies or changing decoders, then run the visual and media-worker suites. Keep the host's package installer up to date in an isolated environment.
+The checked Pillow 13.0.0 release is listed in [GHSA-rr9w-vmjp-9cg9](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9). The image path in `gateway/visuals.py` accepts static JPEG, PNG, WebP and supported HEIC/HEIF images. It uses no ImageMath operations. A regression test verifies rejection of TIFF. No patched version was listed at review time. Recheck the advisory when updating dependencies or changing decoders, then run the visual and media-worker suites. Keep the host's package installer up to date in an isolated environment.
 
 The [validation notes](VALIDATION.md) describe coverage and remaining checks. No scan guarantees that all sensitive content or dependency risks have been found.

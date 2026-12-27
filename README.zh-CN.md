@@ -1,7 +1,7 @@
 [![MagpieX — Bring your AI to where you communicate. 在微信里把文件交给 Codex，结果回到同一条私聊。示例报价单按整箱计算](assets/showcase-zh.png)](assets/walkthrough.mp4)
 
 [![Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-0c433b)](LICENSE)
-[![正式版本 v0.1.0](https://img.shields.io/badge/release-v0.1.0-b57b23)](https://github.com/xiaolang0729-a11y/MagpieX/releases/tag/v0.1.0)
+[![正式版本 v0.2.0](https://img.shields.io/badge/release-v0.2.0-b57b23)](https://github.com/xiaolang0729-a11y/MagpieX/releases/tag/v0.2.0)
 [![Gateway checks](https://github.com/xiaolang0729-a11y/MagpieX/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/xiaolang0729-a11y/MagpieX/actions/workflows/checks.yml)
 
 **MagpieX 是一款可自行部署的微信与 Codex 连接器。** 把微信里收到的照片、视频或文档转给助手，直接在私聊里提问、收结果。想接着问，助手会沿用同一条 Codex 云端会话。整个过程都不用切换应用。
@@ -10,7 +10,7 @@
 
 [30 秒演示](assets/walkthrough.mp4) · [安装指南](PRODUCTION.md) · [验收记录](VALIDATION.md)
 
-想先看看使用效果？[下载源码包](https://github.com/xiaolang0729-a11y/MagpieX/archive/refs/tags/v0.1.0.zip)并解压，双击打开 [examples/tour.html](examples/tour.html)。可切换中英文和三种示例，无需 Docker 或账号。录屏前半段是预设对话，后半段是本机网关实际返回的模拟回执。没有使用真实微信聊天记录。
+想先看看使用效果？[下载源码包](https://github.com/xiaolang0729-a11y/MagpieX/archive/refs/tags/v0.2.0.zip)并解压，双击打开 [examples/tour.html](examples/tour.html)。可切换中英文和三种示例，无需 Docker 或账号。录屏前半段是预设对话，后半段是本机网关实际返回的模拟回执。没有使用真实微信聊天记录。
 
 <details>
 <summary>看看照片对比与视频分析示例</summary>
@@ -26,7 +26,7 @@
 
 供应商发来一份 PDF。你需要 100 本笔记本，单价 5 美元。准备 500 美元就够了吗？
 
-把这份[虚构报价单](./examples/sample-quote.pdf)作为单个 PDF 转给微信助手，就可以试试下面这段示例对话。
+把这份[虚构报价单](./examples/sample-quote.pdf)作为单个 PDF 转给微信助手，收到附件登记回执后再提问。
 
 > **你** · 我需要 100 本，最少要订几箱？多少钱？
 >
@@ -44,18 +44,26 @@
 
 | 发给助手 | 可以这样问 |
 | --- | --- |
-| 两张照片 | “哪一张更能看清缝线？” |
-| PDF 或 DOCX | “哪些交付日期已经确认，哪些只是预估？” |
-| XLSX 或 CSV | “哪些项目超出了预算？” |
+| 两张照片，支持静态 HEIC/HEIF | “哪一张更能看清缝线？” |
+| PDF、DOC、DOCX 或 TXT | “哪些交付日期已经确认，哪些只是预估？” |
+| XLS、XLSX 或 CSV | “哪些项目超出了预算？” |
+| PPT 或 PPTX | “这份演示文稿需要我们做哪些决定？” |
 | MP4 或 MOV 短视频 | “从预览画面里能看清标签上的哪些字？” |
 
-每组最多 **3 个单独发送的附件**，每个不超过 10 MiB，合计不超过 20 MiB。在最后一个附件发出后 **5 分钟内**提问。发 `/cancel` 放弃待提问的附件，发 `/status` 查询进度。普通回复附带耗时，全文上限为 1,500 个字符。
+每组最多 **3 个单独发送的附件**，请在最后一件发出后 **5 分钟内**提问。回执按顺序列出已登记的附件类型，网关会在提问后下载。发 `进度` 或 `/status` 查看状态，发 `取消附件` 或 `/cancel` 放弃待提问的附件。普通回复附带耗时，全文上限为 1,500 个字符。
 
-文档预览可能不完整。PDF 最多提取前 32 页。表格使用已保存的数值，缓存可能过期。视频预览采用无声抽帧。
+- **文件大小**　单份文档和含文档的整组附件上限均为 30 MiB。图片和音视频单件最多 10 MiB。不含文档时，整组最多 20 MiB。
+- **预览范围**　静态 HEIC/HEIF 照片最多 2450 万像素。PDF 和幻灯片最多检查前 32 页，幻灯片只提取文字。表格公式仅读取已保存的结果，缓存可能过期。基础视频预览采用无声抽帧。
+
+### 如果文件没收到
+
+微信有时只发来文件卡片。可以长按文件，选「引用」并用文字提问，这次只处理引用的文件。如果微信仍只提供文件名和大小，网关就无法取回原件。补传功能仅在已配对的直接处理模式下可用。发 `补传文件`，在自己的 HTTPS 网关页面输入一次性补传码，上传一份文档后回到私聊提问。请勿分享补传码。
+
+如果回执显示缺件，先核对当前清单。可以补发缺件，也可以发 `仅处理已收 分别总结`，只处理清单中的附件。保留中间的空格，把「分别总结」换成自己的问题。补发后也需核对清单并确认，或单独发 `继续处理` 再提问。
 
 ### 配对工作区后
 
-要结合画面和声音分析原片，需另行配对 Codex 工作区，并具备相应媒体工具。音视频最长 60 秒。配对后开启直接处理模式，还能用语音提问、设置提醒和定时简报，发送 `定时帮助` 查看用法，定时按北京时间执行。每次任务最多回传一张新图，或一份不超过 8 MiB 的 Word、Excel 或 PowerPoint 文件。
+要结合画面和声音分析原片，需另行配对 Codex 工作区，并具备相应媒体工具。视频和 MP3、M4A、WAV 音频最长 60 秒。配对后开启直接处理模式，还能用语音提问、设置提醒和定时简报，发送 `定时帮助` 查看用法，定时按北京时间执行。每次任务最多回传一张新图，或一份不超过 8 MiB 的 Word、Excel 或 PowerPoint 文件。
 
 **配对关系绑定指定的网关地址和云端会话。** 新安装的服务可以先做只读问答和附件预览。要使用以上能力，需按照[配对指南](PRODUCTION.md#工作区配对与恢复) 配置自己的 HTTPS 地址并完成配对。语音、文件回传和提醒功能请用自己的手机逐项验证。
 
@@ -116,7 +124,7 @@ docker compose -f compose.demo.yaml up --build
 
 MagpieX 为独立项目。微信和 Codex 的可用性取决于账户、所在地区及上游服务。
 
-- **仅限绑定者本人的私聊。** 请逐个转发想处理的内容。网关跳过群聊、他人消息和引用回复，也不支持合并转发。
+- **仅限绑定者本人的私聊。** 请逐个转发想处理的内容。网关跳过群聊和他人消息。支持引用单份文档或以文件方式发送的照片，不支持合并转发聊天记录。
 - **了解资料会去哪里。** 网关加密保存微信凭据、排队内容等部分字段。主机保留 Codex 登录状态。提交的材料会传给 Codex 和本次实际使用的工具，发送前请先脱敏。
 - **保留工具自身的审批。** 按任务规则，修改已有数据、部署、付款或联系他人，需要本人回到原 Codex 会话确认。网关无法强制拦截每一次云端工具调用。微信的编号确认仅适用于定时和队列管理。
 
@@ -135,7 +143,7 @@ flowchart LR
 | 功能 | 代码入口 |
 | --- | --- |
 | 消息接收与路由 | `gateway/ilink.py`、`gateway/protocol.py` |
-| 附件处理 | `gateway/attachments.py`、`gateway/documents.py` |
+| 附件处理 | `gateway/attachments.py`、`gateway/file_references.py`、`gateway/documents.py` |
 | 会话与队列 | `gateway/cloud_cli.py`、`gateway/cloud_queue.py` |
 | 进度与回传 | `gateway/feedback.py`、`gateway/weixin_upload.py` |
 

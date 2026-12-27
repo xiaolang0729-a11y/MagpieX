@@ -197,10 +197,11 @@ def test_attachment_receipt_and_status_during_busy_avoid_model_preserve_pending(
             await until(lambda: gw.ilink.typing.await_count)
             await poll(gw, incoming(2, "", attachments=[{"kind": "image", "param": "private-file"}]))
             await until(lambda: messages(gw, "ctx-2"), 0.45)
-            assert "已收到 1 个附件" in messages(gw, "ctx-2")[0]
+            assert "已收到 1 个附件的信息" in messages(gw, "ctx-2")[0]
+            assert "提问后才下载" in messages(gw, "ctx-2")[0]
             await poll(gw, incoming(3, "/status"))
             await until(lambda: messages(gw, "ctx-3"), 0.45)
-            assert "1 个附件" in messages(gw, "ctx-3")[0]
+            assert "1 个附件等你提问，尚未下载" in messages(gw, "ctx-3")[0]
             assert all("本次任务耗时" not in m for m in messages(gw))
             assert gw.cloud.status()["media"]["count"] == 1 and gw.cloud.runner.run.await_count == 1
             gw.ilink.download_media.assert_not_awaited()

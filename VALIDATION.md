@@ -1,6 +1,21 @@
 # 验收记录 · Validation
 
-本次验收使用独立环境和虚构资料。真实微信、付费云服务、用户的登录状态及现有网关均未参与。下表中的「通过」只针对列出的范围。当前进度请查看 [GitHub Actions](https://github.com/xiaolang0729-a11y/MagpieX/actions/workflows/checks.yml)。
+## v0.2.0 · Attachment checks
+
+The tests use simulated WeChat messages and synthetic files. Run the following from the repository root in the [development environment](CONTRIBUTING.md). Linux media tests require the receiver tools. To check the results for a specific commit, open its [Gateway checks run](https://github.com/xiaolang0729-a11y/MagpieX/actions/workflows/checks.yml).
+
+```sh
+.venv/bin/python -m pytest -q -rs tests/test_partial_attachments.py tests/test_document_inbox.py \
+  tests/test_file_quotes.py tests/test_forward_recovery.py tests/test_pdf_delivery.py \
+  tests/test_document_capacity.py tests/test_heif_photos.py tests/test_legacy_office.py \
+  tests/test_presentation_input.py tests/test_media_diagnostics.py tests/test_reply_reliability.py
+```
+
+To compare real delivery paths, make two copies of a fictional PDF. Put a different test phrase in each copy. Send one from your device's files and one from a WeChat chat. After each send, ask the assistant to repeat the phrase without giving it away. Clear any pending files with `/cancel` before the next test. Matching the right phrase helps distinguish a fresh read from a previous answer in the same session. Automated checks cannot tell which picker a phone used or guarantee that WeChat supplies download information.
+
+## v0.1.0 · Baseline
+
+初版验收使用独立环境和虚构资料。真实微信、付费云服务、用户的登录状态及现有网关均未参与。当前进度请查看 [GitHub Actions](https://github.com/xiaolang0729-a11y/MagpieX/actions/workflows/checks.yml)。
 
 | 检查 | 已验证 | 仍需验证 |
 | --- | --- | --- |
@@ -11,7 +26,7 @@
 | 数据保护 | 核对绑定人、目标会话、管理页来源和配对校验。统一疑似凭据的识别规则，覆盖升级前的任务与可选 MCP 通道。检查源文件、提交历史、依赖声明和已知旧环境标记。 | 第三方服务、宿主机和模型权限不能由本次检查担保。详见 [SECURITY.md](SECURITY.md)。 |
 | 内容演示 | 预设对话使用虚构报价单和商品示例。30 秒录屏后半段在本机 Docker 演示版操作。 | 预设对话不代表模型真实输出。语音、修图、文档和视频仍需在自己的已配对工作区验证。 |
 
-## Automated evidence
+### Automated evidence
 
 - The first [independent Linux run](https://github.com/xiaolang0729-a11y/MagpieX/actions/runs/51975366214) passed both Docker installation checks and 1,008 tests. Nine media tests required additional receiver tools. One endurance test requires an explicit, uninterrupted run.
 - The initial local Python 3.12 suite with Linux receiver tools passed 1,017 tests. A repeat install revealed that a random folder ending with an underscore can produce an invalid Docker image name. The installer now checks new directory names before prompting for a session ID. Three regression cases cover these names. After the fix, the [clean installation and test run](https://github.com/xiaolang0729-a11y/MagpieX/actions/runs/51976235436) passed 1,011 standard tests and all nine receiver tests. The clean local checkout passed the same 1,020 tests. The 72-hour exercise runs separately. The test client currently emits a deprecation warning about its HTTP transport.
@@ -49,4 +64,10 @@ The test drives the gateway one step at a time using synthetic iLink traffic and
 
 ## 真机验收
 
-请使用独立测试账号和会话。先查看[真机验收表](PRODUCTION.md#登录并测试)，按顺序确认数字回信、报价单、上下文、媒体和新文件，再测试重启。记录版本、测试环境、耗时与是否实收即可。不要上传手机号、会话编号、二维码、登录信息、原始对话或客户资料。若扫码会替换正在使用的助手，请停止扫码。
+请使用独立测试账号和会话。若扫码会替换正在使用的助手，请停止扫码。先查看[真机验收表](PRODUCTION.md#登录并测试)，按顺序确认数字回信、报价单、上下文、媒体和新文件，再测试重启。
+
+准备两份虚构 PDF，在正文中分别放一句不同的测试短语。从微信「聊天」与「手机文件」各选一份发送。每次只发一份，问「文档中的测试短语是什么？」再核对结果。用不同短语可降低误用上一次答案的风险。若上次没能取到原件，先发 `取消附件` 再测下一种方式。
+
+也可以逐件发一份可读的 PDF 和一个不支持的文件，确认回执只列出 PDF。先用普通文字要求对比，网关应提示核对清单。发 `仅处理已收 总结这份报价单` 后，再检查回复是否只依据 PDF。测试 DOC、XLS、PPT、PPTX 时，在正文、可见单元格或幻灯片里各放一句不同的虚构文字，逐份核对结果。
+
+记录版本、测试环境、耗时与是否实收即可。不要上传手机号、会话编号、二维码、登录信息、原始对话或客户资料。

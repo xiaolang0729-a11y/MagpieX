@@ -86,6 +86,12 @@ class Store:
             self.put("bound_ms", time.time_ns() // 1_000_000)
             self.put("cursor", "")
 
+    def retire_expiries(self):
+        """Detach expired progress from the previous route, retaining deduplication and original TTL."""
+        self.db.execute(
+            "UPDATE cloud_jobs SET error='route_changed' WHERE state='failed' AND error='expired'"
+        )
+
     def renew(self, account):
         """Replace a revoked session only for the same verified Weixin identity."""
         with self.db:
@@ -98,6 +104,7 @@ class Store:
             clear(self, schedules=old["bot_id"] != account["bot_id"])
             if old["bot_id"] != account["bot_id"]:
                 # Context tokens and cursors are scoped to the old bot.
+                self.retire_expiries()
                 self.db.execute(
                     """UPDATE cloud_jobs SET state='failed',data=NULL,error='route_changed',updated=?
                        WHERE state IN ('review','queued','ready','running')""",

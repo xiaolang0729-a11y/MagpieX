@@ -1,6 +1,7 @@
 """End-to-end controls through iLink and the production queue, with no real recipients."""
 
 import re
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from test_cloud_flow import message
@@ -101,6 +102,39 @@ def test_renew_or_disconnect_drops_approvals(paired):
     ask(paired, 3, "定时 10分钟后 提醒我运动")
     gw.expire_wechat()
     assert not gw.store.get("owner_approval")
+
+
+def test_short_reminder_approval_ends_at_its_due_time(paired, clock):
+    _, gw, _ = paired
+    card = ask(paired, 1, "定时 1分钟后 提醒我休息")
+    cmd = approve(card)
+    due = clock[0] + 60
+    assert gw.cloud.controls.summary()["approval_until"] == due
+    assert datetime.fromtimestamp(due, timezone(timedelta(hours=8))).strftime("%H:%M:%S 前") in card
+    clock[0] = due
+    assert "没有待确认" in ask(paired, 2, "待确认")
+    assert "已过期" in ask(paired, 3, cmd)
+    assert not gw.cloud.controls.book.count()
+
+
+def test_short_reminder_resume_deadline_and_legacy_card(paired, clock):
+    _, gw, _ = paired
+    first = ask(paired, 1, "定时 10分钟后 提醒我喝水")
+    assert gw.cloud.controls.summary()["approval_until"] == clock[0] + 300
+    created = ask(paired, 2, approve(first))
+    sid = re.search(r"S[0-9A-F]{6}", created)[0]
+    assert "已暂停" in ask(paired, 4, approve(ask(paired, 3, "暂停定时 " + sid)))
+    clock[0] += 570
+    card = ask(paired, 5, "恢复定时 " + sid)
+    assert gw.cloud.controls.summary()["approval_until"] == clock[0] + 30
+    # A pre-upgrade card can still have the original five-minute TTL on disk.
+    with gw.store.db:
+        record = gw.store.get("owner_approval")
+        gw.store.put("owner_approval", {**record, "until": clock[0] + 300})
+    clock[0] += 30
+    assert not gw.cloud.controls.summary()["approval_until"]
+    assert "已过期" in ask(paired, 6, approve(card))
+    assert not gw.cloud.controls.book.count()
 
 
 @pytest.mark.parametrize("text", ["提醒我喝水", "整理上周工作"])

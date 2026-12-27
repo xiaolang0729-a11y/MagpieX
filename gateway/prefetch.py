@@ -1,9 +1,10 @@
 """One short-lived owner attachment, fetched only after an approved job is queued."""
 
 import asyncio
+import logging
 from types import SimpleNamespace
 
-from .attachments import MAX_FILE_BYTES
+from .attachments import MAX_FILE_BYTES, file_limit
 from .ilink import ILinkError
 from .weixin_media import _TIMEOUT as DOWNLOAD_TIMEOUT
 
@@ -16,6 +17,10 @@ async def _fetch(ilink, ref):
             payload = await ilink.download_media(ref, MAX_FILE_BYTES)
             if isinstance(payload, bytes) and 0 < len(payload) <= MAX_FILE_BYTES:
                 return payload
+    except TimeoutError:
+        # The prefetch deadline can cancel the nested download before its own timer fires.
+        logging.getLogger(__name__).warning("magpiex_media stage=download reason=deadline action=stop")
+        return None
     except Exception:  # noqa: BLE001 - the optional background read must not leak error details
         # Never retain a traceback containing private CDN data or retry an ambiguous failure.
         return None
@@ -33,6 +38,10 @@ class Prefetch:
         if ilink is self._link and self._key == key:
             return
         self.cancel()
+        # A document may occupy the entire 30 MiB batch. Read it only after
+        # claiming the turn, never alongside a previous job's media buffers.
+        if file_limit(ref) > MAX_FILE_BYTES:
+            return
         self._link, self._key = ilink, key
         self._timer = asyncio.get_running_loop().call_later(TTL, self.cancel)
         self._task = asyncio.create_task(_fetch(ilink, key[-1]))

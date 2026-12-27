@@ -209,16 +209,21 @@
               <h3 id="media-title">图片、文档与短视频</h3>
               <span class="badge positive" id="media-state" role="status"></span>
             </div>
-            <p>先发附件，再在 5 分钟内另发一条问题。最多 3 件，单件 10 MiB，合计 20 MiB。发「取消附件」可取消待提问的这一组。</p>
+            <p>每组最多 3 件。网关先登记微信附件，提问后才下载。请在发完后 5 分钟内提问。发「取消附件」可放弃这一组。</p>
             <p class="hint" id="media-example">发两张商品图，再问「哪张更适合做主图？」</p>
             <details>
               <summary>支持的格式和读取范围</summary>
-              <p>支持静态 JPG、PNG、WebP 和 PDF、DOCX、XLSX、CSV、TXT。长文档和大表格按预览范围读取。PDF 最多读取 32 页，扫描页最多预览 4 页。</p>
+              <p>含文档时整组最多 30 MiB。图片、音视频单件最多 10 MiB，无文档时整组最多 20 MiB。</p>
+              <p>部分附件未能加入时，请核对回执里的当前清单。可补发缺件，再发「进度」核对。要处理清单里的附件，发「仅处理已收 分别总结」，空格后可换成自己的问题。</p>
+              <p>用文字引用一份带有下载信息的文档或图片文件时，只处理引用的文件。若微信只发来文件卡片，网关可能无法取得原件。</p>
+              <p id="attach-mode" hidden>可发「补传文件」获取一次性补传码，在自己的网关补传一份文档。补传码 5 分钟内有效，请勿转发。</p>
+              <p>支持 PDF、DOC/DOCX、XLS/XLSX、PPT/PPTX、CSV、TXT。长文档和大表格可能截断，公式仅读缓存值。PDF 最多读取前 32 页，扫描页最多预览 4 页。演示文稿仅提取前 32 页中的可见幻灯片文字。</p>
+              <p>支持静态 HEIC/HEIF（最多 2450 万像素）、JPG 和 PNG（最多 2000 万像素）、WebP（最多 1200 万像素）。图片会转成去除元数据的 JPEG，长边最多 1920 像素。</p>
               <p>MP4、MOV 最长 60 秒，最高 1080p，使用 H.264 或 HEVC 编码。</p>
               <p id="av-mode">未配对接收器时，每段视频只看最多 5 张无声预览。</p>
               <p id="voice-mode">微信语音消息使用微信提供的文字转写。</p>
               <p id="office-mode" hidden>每轮可回传一张成图或一份新建的 Word、Excel、PowerPoint 文件。办公文件最大 8 MiB，不支持宏、外链和嵌入对象。</p>
-              <p>请使用普通私聊，不要引用消息。内容会进入固定的 Codex 会话，发送前请遮挡敏感信息。</p>
+              <p>内容会进入固定的 Codex 会话，发送前请遮挡敏感信息。</p>
             </details>
           </section>
           <div class="line"><span id="skill-example">请用三句话概括我们上次讨论的内容。</span><button class="secondary" id="copy-skill">复制示例</button></div>
@@ -330,7 +335,7 @@
           </section>
         </div>
       </div>
-      <footer>仅支持绑定者本人的微信私聊。请勿在聊天中发送密钥、验证码或敏感文件。</footer>
+      <footer>MagpieX v0.2.0<br>仅支持绑定者本人的微信私聊。请勿在聊天中发送密钥、验证码或敏感文件。</footer>
     </section>
   </main>
   <dialog id="confirm" aria-labelledby="confirm-title">

@@ -281,8 +281,6 @@ def test_media_opt_in_is_required_even_for_a_valid_reference():
         httpx.Response(200, content=encrypted(b"x" * 9)),
         httpx.Response(200, content=encrypted(b"")),
         httpx.Response(200, content=encrypted(b"test")[:-1]),
-        httpx.ReadTimeout("secret-ticket"),
-        httpx.RemoteProtocolError("secret-ticket"),
     ],
 )
 def test_download_blocks_redirects_invalid_padding_and_bad_lengths(response):

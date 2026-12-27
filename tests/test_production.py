@@ -463,3 +463,15 @@ def test_alternate_production_port_still_requires_exact_origin(production):
             assert client.get("/api/status", headers={"origin": other}).status_code == 403
         assert client.get("/api/status", headers={"origin": origin}).status_code == 200
         assert client.post("/oauth/register", headers={"origin": origin}, json={}).status_code == 404
+
+
+def test_public_release_dashboard_and_protocol_agree(production):
+    from gateway.protocol import INFO
+
+    start, *_ = production
+    with start() as client:
+        page = client.get("/")
+        assert page.is_success
+        assert f"MagpieX v{INFO['version']}" in page.text
+        assert "PPT/PPTX" in page.text
+        assert all(client.get(path).status_code == 404 for path in ("/attach", "/attach.js", "/attach.css"))

@@ -10,6 +10,9 @@ gateway/static/**
 !gateway/static/index.html
 !gateway/static/ui.css
 !gateway/static/ui.js
+!gateway/static/attach.html
+!gateway/static/attach.css
+!gateway/static/attach.js
 !tools/
 tools/**
 !tools/prepare_runtime.py

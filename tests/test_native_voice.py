@@ -261,7 +261,11 @@ def test_receipt_offers_voice_only_while_one_attachment_slot_remains(paired):
     for n in range(1, 4):
         wx.messages = [incoming(n, IMAGE)]
         assert client.portal.call(gw.poll_once) and client.portal.call(gw.cloud_once)
-        assert ("语音" in wx.sent[-1][1]) is (n < 3)
+        receipt = wx.sent[-1][1]
+        assert f"已收到 {n} 个附件的信息" in receipt and "最多 3 个" in receipt
+        assert "提问后才下载" in receipt and "5 分钟内" in receipt and "取消附件" in receipt
+        assert ("语音" in receipt) is (n < 3)
+        assert ("60 秒内" in receipt) is (n < 3)
 
 
 def test_native_voice_without_signed_pull_never_returns_a_guessed_answer(paired):

@@ -39,6 +39,28 @@ def restrict():
         lib.seccomp_release(ctx)
 
 
+def _detect(payload):
+    """Never infer a format by executing content or by trying arbitrary decoders."""
+    if payload.startswith(b"%PDF-"):
+        from gateway.documents import extract_document
+
+        return ".pdf", extract_document(payload, ".pdf")
+    if payload.startswith(b"PK\x03\x04"):
+        from gateway.documents import detect_office
+
+        return detect_office(payload)
+    if (
+        payload.startswith((b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n"))
+        or payload[:4] == b"RIFF"
+        and payload[8:12] == b"WEBP"
+        or payload[4:12] in (b"ftypheic", b"ftypheix", b"ftypmif1")
+    ):
+        from gateway.visuals import extract_visual
+
+        return "image", extract_visual(payload, "image")
+    raise ValueError("文件缺少可识别的格式信息。请带原始扩展名发送，照片也可通过「＋」→「照片」发送。")
+
+
 def main():
     resource.setrlimit(resource.RLIMIT_AS, (300 << 20, 300 << 20))
     resource.setrlimit(resource.RLIMIT_CPU, (18, 20))
@@ -48,6 +70,8 @@ def main():
     os.umask(0o077)
     restrict()
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    from gateway.media_limits import DOCS, MAX_DOCUMENT_BYTES, MAX_FILE_BYTES
+
     kind = sys.argv[1]
     if kind == "voice" and len(sys.argv) == 2:
         from gateway.native_voice import decode
@@ -55,32 +79,43 @@ def main():
         # A fixed-width sample-rate field, then bounded binary data. No URLs,
         # original filenames, caller-supplied decoder names or shell commands.
         rate = int.from_bytes(sys.stdin.buffer.read(4), "little")
-        payload = sys.stdin.buffer.read((10 << 20) + 1)
+        payload = sys.stdin.buffer.read(MAX_FILE_BYTES + 1)
         sys.stdout.buffer.write(decode(payload, rate))
         return
     if kind in ("image", "video", ".wav", ".m4a", ".mp3"):
         from gateway.visuals import extract_visual as extract
-    elif kind in (".txt", ".csv", ".pdf", ".docx", ".xlsx"):
+    elif kind in DOCS:
         from gateway.documents import extract_document as extract
-    else:
+    elif kind != "detect":
         raise ValueError
     options = {}
     if len(sys.argv) != 2:
         if len(sys.argv) != 3 or kind != "video" or sys.argv[2] not in ("paired", "poster"):
             raise ValueError
         options["preview"] = sys.argv[2]
-    payload = sys.stdin.buffer.read((10 << 20) + 1)
+    limit = MAX_DOCUMENT_BYTES if kind in DOCS else MAX_FILE_BYTES
+    payload = sys.stdin.buffer.read(limit + 1)
     try:
-        text, images = extract(payload, kind, **options)
+        if kind == "detect":
+            if not 0 < len(payload) <= MAX_FILE_BYTES:
+                raise ValueError("无法识别该文件，文件须在 10 MiB 以内。")
+            kind, (text, images) = _detect(payload)
+        else:
+            text, images = extract(payload, kind, **options)
     except ValueError as error:
         # Only the adapters' fixed descriptions, never library exceptions.
-        print(json.dumps({"error": str(error)}, ensure_ascii=False))
+        result = {"error": str(error)}
+        if kind in ("image", "detect"):
+            from gateway.visuals import ImageFailure
+
+            if isinstance(error, ImageFailure):
+                result["image_error"] = error.reason
+        print(json.dumps(result, ensure_ascii=False))
         return
-    print(
-        json.dumps(
-            {"text": text, "images": [base64.b64encode(b).decode() for b in images]}, ensure_ascii=False
-        )
-    )
+    result = {"text": text, "images": [base64.b64encode(b).decode() for b in images]}
+    if sys.argv[1] == "detect":
+        result["kind"] = kind
+    print(json.dumps(result, ensure_ascii=False))
 
 
 if __name__ == "__main__":

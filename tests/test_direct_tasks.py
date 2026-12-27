@@ -82,8 +82,9 @@ def test_local_controls_preserve_pending_media_and_do_not_start_turns(paired):
     assert c.portal.call(gw.poll_once)
     for _ in wx.messages:
         assert c.portal.call(gw.cloud_once)
-    assert "已收到 1 个附件" in wx.sent[0][1]
-    assert all("1 个附件等你提问" in text for _, text in wx.sent[1:])
+    assert "已收到 1 个附件的信息" in wx.sent[0][1]
+    assert "提问后才下载" in wx.sent[0][1]
+    assert all("1 个附件等你提问，尚未下载" in text for _, text in wx.sent[1:])
     assert gw.cloud.status()["media"]["count"] == 1
     wx.messages = [message(4, "/cancel")]
     assert c.portal.call(gw.poll_once) and c.portal.call(gw.cloud_once)

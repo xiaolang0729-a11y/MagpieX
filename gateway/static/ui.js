@@ -487,6 +487,7 @@
       ? "可直接发 60 秒内的微信语音提问，也可先发一至两份附件。微信未提供文字时，使用配对工作区离线转写。"
       : "微信语音消息使用微信提供的文字转写。";
     $("office-mode").hidden = !cloud?.direct_tasks;
+    $("attach-mode").hidden = !cloud?.direct_tasks;
     $("media-title").textContent = cloud?.av_paired ? "图片、文档与音视频" : "图片、文档与短视频";
     $("media-example").textContent = cloud?.direct_tasks
       ? "发一张照片，再说「帮我自然提亮面部，保留原图，直接回传成图」。"
