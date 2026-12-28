@@ -200,8 +200,8 @@ def test_document_download_uses_document_limits_through_ilink_and_worker():
 
 def test_file_size_classification_respects_type():
     for suffix, size, allowed in [
-        (".PDF", 30 << 20, True),
-        (".txt", (30 << 20) + 1, False),
+        (".PDF", 100 << 20, True),
+        (".txt", (100 << 20) + 1, False),
         (".MP4", 11 << 20, False),
         (".png", 11 << 20, False),
     ]:
@@ -209,7 +209,7 @@ def test_file_size_classification_respects_type():
         (msg,) = poll(packet({"type": 4, "file_item": fields}))
         assert ("attachments" in msg) is allowed
         if not allowed:
-            assert ("30 MiB" if suffix == ".txt" else "10 MiB") in msg["media_error"]
+            assert ("100 MiB" if suffix == ".txt" else "10 MiB") in msg["media_error"]
 
 
 def test_metadata_recovery_never_logs_or_copies_original_fields(caplog):

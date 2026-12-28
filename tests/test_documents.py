@@ -204,5 +204,5 @@ def test_reject_unsupported_unsafe_or_damaged_without_echo(payload, suffix):
 
 
 def test_input_limit():
-    with pytest.raises(ValueError, match="30 MiB"):
-        extract_document(b"0" * (30 * 1024 * 1024 + 1), ".txt")
+    with pytest.raises(ValueError, match="100 MiB"):
+        extract_document(bytes((100 << 20) + 1), ".txt")

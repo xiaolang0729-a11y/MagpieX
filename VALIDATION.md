@@ -1,5 +1,17 @@
 # 验收记录 · Validation
 
+## v0.3.0 · Document size and file returns
+
+Use the [development environment](CONTRIBUTING.md) and synthetic inputs. These focused checks cover the document limits, PPTX structure, recovery after a missing item, file validation and signed workspace submissions. The [full workflow](https://github.com/xiaolang0729-a11y/MagpieX/actions/workflows/checks.yml) also checks the rest of the gateway.
+
+```sh
+.venv/bin/python -m pytest -q -rs tests/test_document_media_capacity.py tests/test_pptx_structure.py \
+  tests/test_partial_attachments.py tests/test_document_inbox.py tests/test_office_result.py \
+  tests/test_av_output.py tests/test_document_output.py tests/test_result_handoff.py tests/test_file_transport.py
+```
+
+For a device check, test one upload and one return separately. Use a synthetic PPTX larger than 30 MiB and within 100 MiB, with a unique phrase on an early visible slide. Ask for the phrase. In paired direct mode, request a short new MP3 in a separate turn. Check that exactly one file arrives and plays. Repeat in separate turns with WAV, MP4 and PDF. Interface acknowledgements cannot prove that a particular phone received or opened a file.
+
 ## v0.2.0 · Attachment checks
 
 The tests use simulated WeChat messages and synthetic files. Run the following from the repository root in the [development environment](CONTRIBUTING.md). Linux media tests require the receiver tools. To check the results for a specific commit, open its [Gateway checks run](https://github.com/xiaolang0729-a11y/MagpieX/actions/workflows/checks.yml).
@@ -69,5 +81,7 @@ The test drives the gateway one step at a time using synthetic iLink traffic and
 准备两份虚构 PDF，在正文中分别放一句不同的测试短语。从微信「聊天」与「手机文件」各选一份发送。每次只发一份，问「文档中的测试短语是什么？」再核对结果。用不同短语可降低误用上一次答案的风险。若上次没能取到原件，先发 `取消附件` 再测下一种方式。
 
 也可以逐件发一份可读的 PDF 和一个不支持的文件，确认回执只列出 PDF。先用普通文字要求对比，网关应提示核对清单。发 `仅处理已收 总结这份报价单` 后，再检查回复是否只依据 PDF。测试 DOC、XLS、PPT、PPTX 时，在正文、可见单元格或幻灯片里各放一句不同的虚构文字，逐份核对结果。
+
+用一份超过 30 MiB、最大 100 MiB 的虚构 PPTX 测试大文档接收。在靠前的可见页写一句独有的测试短语，发送后提问并核对。再在已配对的「直接处理」模式中，分别要求制作简短的 MP3、WAV、MP4 和 PDF，每次只要求一个文件。逐次核对手机实际收到的文件数量、格式、内容及播放情况。
 
 记录版本、测试环境、耗时与是否实收即可。不要上传手机号、会话编号、二维码、登录信息、原始对话或客户资料。

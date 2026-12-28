@@ -7,7 +7,9 @@ import httpx
 import pytest
 from test_cloud_flow import message
 from test_direct_tasks import paired as paired  # noqa: PLC0414 - reuse paired owner fixture
+from test_document_media_capacity import _deck
 from test_media_flow import deliver, incoming
+from test_pptx_structure import many_parts_deck
 from test_production import production as production  # noqa: PLC0414 - used by paired
 from test_weixin_media import CDN, ENCRYPTED, PARAM, encrypted
 from timed_replies import timed_reply
@@ -114,6 +116,47 @@ def test_missing_pdf_reference_rejected_before_download_or_run(paired):
     gw.cloud.runner.run.assert_not_awaited()
 
 
+def test_two_large_presentations_register_and_reach_one_turn(paired):
+    client, gw, wx = paired
+    sizes = {"first": 16 << 20, "second": 37 << 20}
+    calls = []
+
+    def exchange(request):
+        if request.url.host == "ilinkai.weixin.qq.com":
+            return wx(request)
+        assert str(request.url.copy_with(query=None)) == CDN
+        tag = request.url.params["encrypted_query_param"]
+        calls.append(tag)
+        payload = many_parts_deck(tag) if tag == "second" else _deck(tag, sizes[tag])
+        assert len(payload) == sizes[tag]
+        return httpx.Response(200, content=encrypted(payload))
+
+    gateway_client = httpx.AsyncClient(transport=httpx.MockTransport(exchange))
+    with (
+        client.portal.wrap_async_context_manager(gateway_client),
+        patch.object(gw.ilink, "client", gateway_client),
+    ):
+        for n, (tag, size) in enumerate(sizes.items(), 1):
+            item = {
+                "file_name": f"demo{n}.pptx",
+                "len": str(size),
+                "media": {**ENCRYPTED, "encrypt_query_param": tag},
+            }
+            wx.messages = [incoming(n, {"type": 4, "file_item": item})]
+            assert client.portal.call(gw.poll_once)
+            deliver(client, gw)
+            assert f"已收到 {n} 个附件的信息" in wx.sent[-1][1]
+        assert not calls
+        wx.messages = [message(3, "对比两份演示文稿")]
+        assert client.portal.call(gw.poll_once)
+        deliver(client, gw)
+    assert calls == list(sizes)
+    gw.cloud.runner.run.assert_awaited_once()
+    parts = gw.cloud.runner.run.await_args.kwargs["parts"]
+    for part, tag in zip(parts, sizes, strict=True):
+        assert part["format"] == "pptx" and tag in part["content"]
+
+
 @pytest.mark.parametrize(
     "extra,size,reason,notice",
     [
@@ -122,8 +165,8 @@ def test_missing_pdf_reference_rejected_before_download_or_run(paired):
         ({"media": "private-value"}, SIZE, "media_shape", "无法识别"),
         ({"media": {}}, SIZE, "missing_reference", "缺少附件下载信息"),
         ({}, 13 * 1024**2, "missing_media", "缺少附件下载信息"),
-        ({"media": None}, 30 * 1024**2 + 1, "oversize", "30 MiB"),
-        ({}, 30 * 1024**2, "missing_media", "缺少附件下载信息"),
+        ({"media": None}, 100 * 1024**2 + 1, "oversize", "100 MiB"),
+        ({}, 100 * 1024**2, "missing_media", "缺少附件下载信息"),
         ({}, None, "missing_media", "缺少附件下载信息"),
     ],
 )

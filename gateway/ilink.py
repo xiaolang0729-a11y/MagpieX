@@ -538,6 +538,12 @@ class ILink:
     async def send_office(self, account, sender, context, filename, body, client_id, *, run_id):
         if not weixin_upload.office_name(filename):
             raise ILinkError("Invalid file name")
+        await self.send_file(account, sender, context, filename, body, client_id, run_id=run_id)
+
+    async def send_file(self, account, sender, context, filename, body, client_id, *, run_id):
+        """Send an offline-validated result to the bound owner as a file, never as a voice note."""
+        if not weixin_upload.file_name(filename):
+            raise ILinkError("Invalid file name")
         await self._send_media(account, sender, context, body, client_id, run_id, filename=filename)
 
     async def _send_media(self, account, sender, context, body, client_id, run_id, *, filename=None):
@@ -547,9 +553,9 @@ class ILink:
         origin = _origin(account.get("base_url"))
         token = _required(account.get("token"))
         try:
-            async with asyncio.timeout(75 if filename else _IMAGE_TIMEOUT):
+            async with asyncio.timeout(135 if filename else _IMAGE_TIMEOUT):
                 if filename:
-                    fields, encrypted = weixin_upload.prepare_office(msg["to_user_id"], filename, body)
+                    fields, encrypted = weixin_upload.prepare_file(msg["to_user_id"], filename, body)
                 else:
                     fields, encrypted = weixin_upload.prepare(msg["to_user_id"], body)
                 config = await self._request(

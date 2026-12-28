@@ -9,6 +9,7 @@ import asyncio
 import base64
 import logging
 import re
+from io import BytesIO
 from urllib.parse import unquote
 
 import httpx
@@ -22,7 +23,7 @@ CDN = "https://novac2c.cdn.weixin.qq.com/c2c/download"
 MAX_BYTES = limits.MAX_FILE_BYTES
 MAX_ATTACHMENTS = 8
 _TIMEOUT = 25
-_DOCUMENT_DEADLINE = 90
+_DOCUMENT_DEADLINE = 240
 _BACKOFF = (0.25, 0.75)
 _TRANSIENT = {408, 429, 500, 502, 503, 504}
 _LOG = logging.getLogger(__name__)
@@ -285,7 +286,10 @@ def _parse_media(items: list[dict], *, native_voice=False) -> dict:
     except OverflowError as exc:
         _LOG.warning("magpiex_media stage=metadata reason=oversize")
         if exc.args == (limits.MAX_DOCUMENT_BYTES,):
-            return {"text": "", "media_error": "单个文档不能超过 30 MiB，请压缩或拆分后重发。"}
+            return {
+                "text": "",
+                "media_error": f"单个文档不能超过 {limits.MAX_DOCUMENT_BYTES >> 20} MiB，请压缩或拆分后重发。",
+            }
         return {"text": "", "media_error": _TOO_LARGE}
     except (TypeError, ValueError) as exc:
         reason = exc.reason if isinstance(exc, _Issue) else "item_shape"
@@ -351,7 +355,7 @@ async def _plaintext(response: httpx.Response, limit: int, key: bytes | None) ->
         # Wire format mandated by iLink, not used for local at-rest encryption.
         decryptor = Cipher(algorithms.AES128(key), modes.ECB()).decryptor()
         unpadder = padding.PKCS7(128).unpadder()
-    result = bytearray()
+    result = BytesIO()
     total = 0
     # Only identity encoding is accepted. Cap incoming bytes independently
     # of Content-Length and do not retain a second full ciphertext copy.
@@ -359,14 +363,14 @@ async def _plaintext(response: httpx.Response, limit: int, key: bytes | None) ->
         total += len(chunk)
         if total > maximum:
             raise _Issue("oversize")
-        result.extend(unpadder.update(decryptor.update(chunk)) if key else chunk)
+        result.write(unpadder.update(decryptor.update(chunk)) if key else chunk)
     if length is not None and total != int(length):
         raise _Issue("content_length")
     if key:
-        result.extend(unpadder.update(decryptor.finalize()) + unpadder.finalize())
-    if not 0 < len(result) <= limit:
-        raise _Issue("oversize" if result else "empty")
-    return bytes(result)
+        result.write(unpadder.update(decryptor.finalize()) + unpadder.finalize())
+    if not 0 < result.tell() <= limit:
+        raise _Issue("oversize" if result.tell() else "empty")
+    return result.getvalue()
 
 
 async def _fetch(client, param, limit, key):

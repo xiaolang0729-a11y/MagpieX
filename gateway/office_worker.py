@@ -1,4 +1,4 @@
-"""Offline validation of a conservative subset of newly-created Office packages."""
+"""Offline validation of newly-created documents, pictures and media files."""
 
 import io
 import os
@@ -231,7 +231,10 @@ def validate(data, ext):
 
 
 def main():
-    resource.setrlimit(resource.RLIMIT_AS, (224 << 20, 224 << 20))
+    ext = sys.argv[1]
+    # Retain the smaller existing Office budget. Media decoders need more address space.
+    memory = (224 if ext in MAIN else 300) * MIB
+    resource.setrlimit(resource.RLIMIT_AS, (memory, memory))
     resource.setrlimit(resource.RLIMIT_CPU, (10, 12))
     resource.setrlimit(resource.RLIMIT_FSIZE, (0, 0))
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
@@ -241,7 +244,21 @@ def main():
     from gateway.media_worker import restrict
 
     restrict()
-    validate(sys.stdin.buffer.read(8 * MIB + 1), sys.argv[1])
+    from gateway.result_formats import AV, OFFICE, file_limit, plausible_file
+
+    name = "result." + ext
+    raw = sys.stdin.buffer.read(file_limit(name) + 1)
+    require(plausible_file(name, raw))
+    if ext in OFFICE:
+        validate(raw, ext)
+    elif ext in AV:
+        from gateway.av_output import validate_av
+
+        require(validate_av(raw, ext))
+    else:
+        from gateway.document_output import validate_document
+
+        require(validate_document(raw, ext))
 
 
 if __name__ == "__main__":

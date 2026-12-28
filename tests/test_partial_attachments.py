@@ -50,7 +50,7 @@ def test_replay_jpg_pdf_broken_pdf_doc_and_submit_only_by_choice(paired, caplog)
         assert pending(gw) == 0
 
 
-@pytest.mark.parametrize("broken", [CARD, BAD, variant(len=str(31 << 20), media=ENCRYPTED)])
+@pytest.mark.parametrize("broken", [CARD, BAD, variant(len=str(101 << 20), media=ENCRYPTED)])
 def test_wait_for_owner_no_incomplete_comparison_then_one_download(paired, broken):
     _, gw, wx = paired
     with patch.object(gw.ilink, "download_media", return_value=pdf_bytes()) as download:
@@ -106,6 +106,65 @@ def test_worker_failure_retains_other_references(paired, step):
         gw.cloud.runner.run.assert_not_awaited()
         handle(paired, message(5, ASK))
         assert [p["format"] for p in gw.cloud.runner.run.await_args.kwargs["parts"]] == ["image", "pdf"]
+
+
+@pytest.mark.parametrize("followup", ["继续处理第二件", "继续处理第 2 件"])
+def test_numbered_retry_after_second_pptx_fails_is_local_and_keeps_first(paired, followup):
+    _, gw, wx = paired
+    first = variant(file_name="private-a.pptx", media=ENCRYPTED)
+    second = variant(file_name="private-b.pptx", media=ENCRYPTED)
+    deck = xml_deck(xml_slide())
+    with patch.object(gw.ilink, "download_media", side_effect=[deck, b"bad pptx", deck]) as download:
+        handle(paired, incoming(1, first), incoming(2, second), message(3, "两份对比"))
+        before = gw.store.get(attachments.KEY)
+        assert "原第 2 件" in wx.sent[-1][1] and pending(gw) == 1
+        assert "失败件已移出清单" in wx.sent[-1][1]
+        handle(paired, message(4, followup))
+        notice = wx.sent[-1][1]
+        assert "按原编号重试" in notice and "当前清单：1 PPTX" in notice
+        assert "补发" in notice and "仅处理已收 总结内容" in notice and "private" not in notice
+        after = gw.store.get(attachments.KEY)
+        assert after == {**before, "source": after["source"]}
+        assert download.await_count == 2
+        gw.cloud.runner.run.assert_not_awaited()
+        handle(paired, message(5, ASK))
+        assert download.await_count == 3
+        assert download.await_args.args[0]["name"] == "private-a.pptx"
+        gw.cloud.runner.run.assert_awaited_once()
+        assert len(gw.cloud.runner.run.await_args.kwargs["parts"]) == 1 and not pending(gw)
+
+
+def test_numbered_retry_does_not_select_a_renumbered_sibling(paired):
+    _, gw, wx = paired
+    with patch.object(gw.ilink, "download_media") as download:
+        handle(paired, incoming(1, PDF, BAD, PHOTO), message(2, "继续处理第二件"))
+        notice = wx.sent[-1][1]
+        assert "按原编号重试" in notice and "当前清单：1 PDF、2 图片" in notice
+        assert pending(gw) == 2
+        handle(paired, message(3, "取消附件"))
+        assert pending(gw) == 0
+        download.assert_not_awaited()
+        gw.cloud.runner.run.assert_not_awaited()
+
+
+def test_numbered_retry_after_replacement_lets_owner_confirm_full_list(paired):
+    _, gw, wx = paired
+    with patch.object(gw.ilink, "download_media", side_effect=[pdf_bytes(), picture(), pdf_bytes()]) as dl:
+        handle(paired, incoming(1, PDF, BAD, PHOTO), incoming(2, PDF))
+        handle(paired, message(3, "继续处理第二件"))
+        notice = wx.sent[-1][1]
+        assert "当前清单：1 PDF、2 图片、3 PDF" in notice
+        assert "清单已齐" in notice and "仅处理已收 总结内容" in notice
+        assert "取消附件" not in notice and "补发" not in notice
+        assert pending(gw) == 3
+        dl.assert_not_awaited()
+        gw.cloud.runner.run.assert_not_awaited()
+        handle(paired, message(4, ASK))
+        assert [p["format"] for p in gw.cloud.runner.run.await_args.kwargs["parts"]] == [
+            "pdf",
+            "image",
+            "pdf",
+        ]
 
 
 @pytest.mark.parametrize("new_message,count", [(message(4, "取消附件"), 0), (incoming(4, PHOTO), 1)])

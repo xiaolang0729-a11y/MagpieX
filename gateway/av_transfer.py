@@ -48,17 +48,24 @@ class Handoff:
         self.target = target
         self.public = Ed25519PublicKey.from_public_bytes(public)
         self.current = None
+        self._active_batch = None
         self.delivered = None
+
+    def revoke(self):
+        # A claimed stream has already consumed current. Revoke its unsent bytes too.
+        self._active_batch = None
+        self.current = None
 
     @contextmanager
     def publish(self, files, generation):
         self.delivered = None
         batch = secrets.token_hex(16)
         self.current = (batch, generation, time.monotonic() + TTL, header(batch, files), files)
+        self._active_batch = batch
         try:
             yield batch
         finally:
-            self.current = None
+            self.revoke()
 
     def authorize(self, request):
         h = request.headers
@@ -99,7 +106,8 @@ class Handoff:
 
         def valid():
             return (
-                gateway.generation == generation
+                self._active_batch == batch
+                and gateway.generation == generation
                 and gateway.poll_state != "expired"
                 and gateway.device.state == "signed_in"
                 and time.monotonic() < deadline
@@ -109,13 +117,16 @@ class Handoff:
             return Response(status_code=410)
 
         async def chunks():
+            if not valid():
+                return
             yield prefix
             for _, _, payload in files:
                 for pos in range(0, len(payload), 65536):
                     if not valid():
                         return
                     yield payload[pos : pos + 65536]
-            self.delivered = batch
+            if valid():
+                self.delivered = batch
 
         size = len(prefix) + sum(len(f[2]) for f in files)
         return StreamingResponse(

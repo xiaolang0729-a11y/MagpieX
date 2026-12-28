@@ -213,7 +213,7 @@
             <p class="hint" id="media-example">发两张商品图，再问「哪张更适合做主图？」</p>
             <details>
               <summary>支持的格式和读取范围</summary>
-              <p>含文档时整组最多 30 MiB。图片、音视频单件最多 10 MiB，无文档时整组最多 20 MiB。</p>
+              <p>单份文档最多 100 MiB，含文档时整组最多 100 MiB。图片、音视频单件最多 10 MiB，无文档时整组最多 20 MiB。</p>
               <p>部分附件未能加入时，请核对回执里的当前清单。可补发缺件，再发「进度」核对。要处理清单里的附件，发「仅处理已收 分别总结」，空格后可换成自己的问题。</p>
               <p>用文字引用一份带有下载信息的文档或图片文件时，只处理引用的文件。若微信只发来文件卡片，网关可能无法取得原件。</p>
               <p id="attach-mode" hidden>可发「补传文件」获取一次性补传码，在自己的网关补传一份文档。补传码 5 分钟内有效，请勿转发。</p>
@@ -222,7 +222,7 @@
               <p>MP4、MOV 最长 60 秒，最高 1080p，使用 H.264 或 HEVC 编码。</p>
               <p id="av-mode">未配对接收器时，每段视频只看最多 5 张无声预览。</p>
               <p id="voice-mode">微信语音消息使用微信提供的文字转写。</p>
-              <p id="office-mode" hidden>每轮可回传一张成图或一份新建的 Word、Excel、PowerPoint 文件。办公文件最大 8 MiB，不支持宏、外链和嵌入对象。</p>
+              <p id="office-mode" hidden>每轮可回传一张成图或一份新文件。MP3、WAV 等音频最长 10 分钟，MP4、MOV 等视频最长 5 分钟，均限 20 MiB。Office、PDF、文本、表格和转换后的图片限 8 MiB。不支持宏、外链和嵌入对象。</p>
               <p>内容会进入固定的 Codex 会话，发送前请遮挡敏感信息。</p>
             </details>
           </section>
@@ -335,7 +335,7 @@
           </section>
         </div>
       </div>
-      <footer>MagpieX v0.2.0<br>仅支持绑定者本人的微信私聊。请勿在聊天中发送密钥、验证码或敏感文件。</footer>
+      <footer>MagpieX v0.3.0<br>仅支持绑定者本人的微信私聊。请勿在聊天中发送密钥、验证码或敏感文件。</footer>
     </section>
   </main>
   <dialog id="confirm" aria-labelledby="confirm-title">

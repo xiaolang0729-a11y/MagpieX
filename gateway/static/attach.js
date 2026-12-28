@@ -10,8 +10,9 @@ const upload = document.getElementById("upload");
 const progress = upload.querySelector("progress");
 const statusText = upload.querySelector("span");
 const success = document.getElementById("success");
-const maxSize = 30 * 1024 * 1024;
-const tooLarge = "文件超过 30 MiB，请压缩或拆分后再上传。";
+const documentMiB = 100;
+const maxSize = documentMiB * 1024 * 1024;
+const tooLarge = `文件超过 ${documentMiB} MiB，请压缩或拆分后再上传。`;
 const unsupported = "请选择 PDF、DOC/DOCX、XLS/XLSX、PPT/PPTX、CSV 或 TXT 文件。";
 const uncertain = "未能确认上传结果。请回微信发「进度」查看是否有待提问的附件。";
 const notices = {
@@ -20,6 +21,7 @@ const notices = {
   409: "已有文件正在上传或等待提问。请回微信发「进度」查看，或发「取消附件」后重试。",
   413: tooLarge,
   415: unsupported,
+  429: "网关正在处理另一份附件。请稍后用有效的补传码重试。",
 };
 
 let selected;
@@ -45,7 +47,7 @@ function select(files) {
     const mib = file.size / 1024 / 1024;
     formats.textContent = mib < 1 ? Math.ceil(file.size / 1024) + " KiB" : mib.toFixed(2) + " MiB";
   } else {
-    formats.textContent = "PDF、DOC/DOCX、XLS/XLSX、PPT/PPTX、CSV 或 TXT · 最大 30 MiB";
+    formats.textContent = `PDF、DOC/DOCX、XLS/XLSX、PPT/PPTX、CSV 或 TXT · 最大 ${documentMiB} MiB`;
   }
 }
 
@@ -94,7 +96,7 @@ form.addEventListener("submit", event => {
   xhr.onloadend = () => {
     active = null;
     busy(false);
-    code.value = "";
+    if (xhr.status !== 429) code.value = "";
     if (xhr.status !== 200) {
       error.textContent = notices[xhr.status] || uncertain;
       return;
@@ -107,7 +109,7 @@ form.addEventListener("submit", event => {
     success.focus();
   };
   xhr.open("POST", "/attach");
-  xhr.timeout = 180000;
+  xhr.timeout = 300000;
   xhr.setRequestHeader("Content-Type", "application/octet-stream");
   xhr.setRequestHeader("X-MagpieX-Code", digits);
   xhr.setRequestHeader("X-MagpieX-Format", selected.format);

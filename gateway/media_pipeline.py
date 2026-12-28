@@ -14,16 +14,18 @@ from pathlib import Path
 
 from . import attachments as limits
 from .ilink import ILinkError
+from .media_limits import PPTX_ERRORS
 from .native_voice import MAX_PCM, PCM_RATES, RATE
 from .policy import looks_sensitive
 
 WORKER = Path(__file__).resolve().with_name("media_worker.py")
 _DIAG = logging.getLogger("uvicorn.error.magpiex_media")
+_PPTX_DETAILS = {message: code for code, message in PPTX_ERRORS.items()}
 INVALID = "附件无法安全解析，请缩小文件或改发截图。"
 OVERSIZE = "这组附件内容太多，请拆分后分次提问。"
 UNAVAILABLE = (
     "微信附件下载失败，请重发附件和问题。文档可先下载原件到「文件」App，再从微信「＋」→「文件」发送。"
-    "含文档时整组上限 30 MiB。图片、音视频单件 10 MiB，合计 20 MiB。"
+    f"含文档时整组上限 {limits.MAX_DOCUMENT_BYTES >> 20} MiB。图片、音视频单件 10 MiB，合计 20 MiB。"
 )
 SECRET = "附件可能包含凭据，未转交 Codex。请先移除敏感信息。"
 BAD_VOICE = "无法识别这条微信语音。请重发 60 秒内的语音，或转成文字后发送。"
@@ -247,8 +249,13 @@ async def prepare(ilink, refs, *, originals=None):
                     )
             except MediaError as exc:
                 exc.failed_index = index
+                # Never log decoder messages, filenames or untrusted package attributes.
+                detail = _PPTX_DETAILS.get(str(exc)) if kinds[index] == ".pptx" else None
                 _DIAG.warning(
-                    "magpiex_media stage=parse reason=rejected format=%s index=%d", kinds[index], index + 1
+                    "magpiex_media stage=parse reason=rejected format=%s index=%d%s",
+                    kinds[index],
+                    index + 1,
+                    f" detail={detail}" if detail else "",
                 )
                 raise
             _DIAG.info(

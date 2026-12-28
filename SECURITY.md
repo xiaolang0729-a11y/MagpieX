@@ -20,6 +20,7 @@ For a reproduction, use fictional accounts, an isolated volume and the minimum s
 | Private configuration, Codex login and binding | Stay on the trusted host until removed or revoked. Protect the persistent volume and keep the data key separately backed up. Logging out of the dashboard does not sign out the CLI. |
 | Pending attachments | The gateway keeps encrypted attachment references for up to five minutes while waiting for a question. Use `/cancel` before submitting the question. |
 | Optional document uploads | Paired direct mode accepts one document via a short-lived code. Uploaded bytes stay in gateway memory while pending or being processed. Restarting loses the upload. A reverse proxy may buffer a separate copy. |
+| Generated files | The paired workspace submits one result for the active turn. An encrypted copy can remain in the gateway's outgoing queue until the job finishes or expires. Workspace copies have their own retention rules. |
 | Tasks and replies | Encrypted job content can persist across restarts. Waiting and ready stages each have a 30-minute deadline. Terminal jobs clear the payload. Status, times and routing metadata may remain for 24 hours plus cleanup time. Separate MCP messages can retain encrypted content for 24 hours. |
 | Reminders and scheduled tasks | Confirmed rules and the reply context needed to deliver them can outlive individual turns. Review the list with `定时列表` and cancel unwanted rules. |
 
@@ -37,8 +38,14 @@ Open `/attach` only on your own HTTPS origin. Enter the one-time upload code onl
 
 For a failed transfer, inspect `magpiex_media` events locally. They report categories such as type, size range, whether download fields were present and where processing stopped. These events cannot identify which file picker was used. Share only the necessary categories from a synthetic test. Never publish raw logs, file cards, upload codes or download parameters.
 
+## Receiving files
+
+The signing key identifies the paired workspace. A valid signature ties the exact filename and content to a task. It cannot establish which tool made the file or verify its subject matter. Keep the paired workspace and its helper scripts under your control. Install updates from a trusted revision.
+
+The gateway checks supported file types in a resource-limited process. It inspects media streams and rejects known active content in documents. A valid result can still contain sensitive details in speech, images or metadata. Review files before sharing and open them with an up-to-date viewer. The signed file route uses the [result limits](SETUP.md#receiving-a-new-file) even when larger incoming documents are allowed.
+
 ## Dependency review
 
-The checked Pillow 13.0.0 release is listed in [GHSA-rr9w-vmjp-9cg9](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9). The image path in `gateway/visuals.py` accepts static JPEG, PNG, WebP and supported HEIC/HEIF images. It uses no ImageMath operations. A regression test verifies rejection of TIFF. No patched version was listed at review time. Recheck the advisory when updating dependencies or changing decoders, then run the visual and media-worker suites. Keep the host's package installer up to date in an isolated environment.
+The checked Pillow 13.0.0 release is listed in [GHSA-rr9w-vmjp-9cg9](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9). The image input path in `gateway/visuals.py` accepts static JPEG, PNG, WebP and supported HEIC/HEIF images. The file result path in `gateway/document_output.py` checks JPEG, PNG, WebP and GIF. Both avoid ImageMath operations. A regression test verifies rejection of TIFF. No patched version was listed at review time. Recheck the advisory when updating dependencies or changing decoders, then run the visual and media-worker suites. Keep the host's package installer up to date in an isolated environment.
 
 The [validation notes](VALIDATION.md) describe coverage and remaining checks. No scan guarantees that all sensitive content or dependency risks have been found.

@@ -13,12 +13,18 @@ from pathlib import Path
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
+if __package__:
+    from gateway.result_formats import SMALL_FILE, file_limit, file_name, plausible_file
+else:
+    # The paired helper runs with -I, beside the installed copy of the allowlist.
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from result_formats import SMALL_FILE, file_limit, file_name, plausible_file
+
 ROOT = Path(__file__).resolve().parent
 BASE = Path("/workspace")
 ORIGIN = ""  # Pinned at installation by pair_av.py
-LIMIT = 8 * 1024 * 1024
+LIMIT = SMALL_FILE
 BATCH = re.compile(r"[a-f0-9]{32}")
-NAME = re.compile(r"[a-zA-Z0-9一-鿿][a-zA-Z0-9一-鿿_-]{0,47}\.(?:docx|xlsx|pptx)")
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -48,11 +54,7 @@ def read_office(batch):
             raise ValueError
         with os.scandir(fd) as entries:
             name = next(entries).name
-            if (
-                next(entries, None) is not None
-                or not NAME.fullmatch(name)
-                or re.fullmatch(r"CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]", name.split(".")[0], re.IGNORECASE)
-            ):
+            if next(entries, None) is not None or not file_name(name):
                 raise ValueError
         flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY
         before = os.stat(name, dir_fd=fd, follow_symlinks=False)
@@ -67,7 +69,7 @@ def read_office(batch):
                 or st.st_uid != os.geteuid()
                 or st.st_nlink != 1
                 or st.st_mode & (0o022 | 0o111 | 0o7000)
-                or not 0 < st.st_size <= LIMIT
+                or not 0 < st.st_size <= file_limit(name)
                 or not 0 <= time.time() - st.st_mtime <= 600
             ):
                 raise ValueError
@@ -75,7 +77,7 @@ def read_office(batch):
             after = os.fstat(stream.fileno())
             if (
                 len(raw) != st.st_size
-                or not raw.startswith(b"PK\x03\x04")
+                or not plausible_file(name, raw)
                 or after.st_ctime_ns != st.st_ctime_ns
                 or os.fstat(fd).st_ctime_ns != info.st_ctime_ns
             ):
@@ -130,10 +132,10 @@ def main(args):
         raise ValueError
     os.umask(0o077)
     signal.signal(signal.SIGALRM, timeout)
-    signal.alarm(45)
+    signal.alarm(85)
     try:
         opener = urllib.request.build_opener(NoRedirect)
-        with opener.open(request(args[0]), timeout=40) as response:
+        with opener.open(request(args[0]), timeout=80) as response:
             if response.status != 204:
                 raise ValueError
     finally:

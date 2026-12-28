@@ -38,7 +38,7 @@ class Prefetch:
         if ilink is self._link and self._key == key:
             return
         self.cancel()
-        # A document may occupy the entire 30 MiB batch. Read it only after
+        # A document may occupy the entire 100 MiB batch. Read it only after
         # claiming the turn, never alongside a previous job's media buffers.
         if file_limit(ref) > MAX_FILE_BYTES:
             return

@@ -1,5 +1,6 @@
 """A single-owner, single-thread inbox and outbox on the gateway's SQLite connection."""
 
+import asyncio
 import base64
 import logging
 import re
@@ -73,6 +74,9 @@ class CloudQueue:
         self.controls = None
         self.progress = None
         self.inbox = None
+        # Share the memory budget across downloads, decoders and upload endpoints.
+        # Do not hold this lock while waiting for a Codex reply.
+        self.media_lock = asyncio.Lock()
         self.target = digest(runner.thread_id)
         if store.active(AGENT):
             raise ValueError("已有有效的 /codex 事件订阅，请先在原会话停止该订阅。")
@@ -518,7 +522,7 @@ class CloudQueue:
             "refs": left,
             "until": until,
             "binding": attachments.binding_for(self.target, account),
-            "issues": [reason + " 其余附件将在提问后重新读取。"],
+            "issues": [reason + " 失败件已移出清单。其余附件将在提问后重新读取。"],
         }
         self.store.put(attachments.KEY, batch)
         _LOG.info("magpiex_media stage=batch reason=waiting_choice count=%d", len(left))

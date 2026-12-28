@@ -73,7 +73,8 @@ def install(origin):
     target = hashlib.sha256(thread.encode()).hexdigest()
 
     # Only the installed copies are usable. No deployment data goes into tracked source.
-    files = {}
+    # Make the shared allowlist available before replacing the sender on upgrades.
+    files = {"result_formats.py": (ROOT / "gateway" / "result_formats.py").read_bytes()}
     for name in (*HELPERS, "av_normalize.py", "asr.py"):
         data = (ROOT / "tools" / name).read_bytes()
         if name in HELPERS:

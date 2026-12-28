@@ -1,11 +1,42 @@
 {$PUBLIC_URL} {
-	request_body {
-		max_size 128KB
+	@document {
+		method POST
+		path /attach
+	}
+	@file {
+		method POST
+		path /av/office
+	}
+	@image {
+		method POST
+		path /av/result
+	}
+	handle @document {
+		# 100 MiB with up to 16 KiB of framing.
+		request_body {
+			max_size 104873984
+		}
+	}
+	handle @file {
+		# 20 MiB with a signed filename and separator.
+		request_body {
+			max_size 20971670
+		}
+	}
+	handle @image {
+		request_body {
+			max_size 10485760
+		}
+	}
+	handle {
+		request_body {
+			max_size 128KB
+		}
 	}
 	header Strict-Transport-Security "max-age=86400"
 	reverse_proxy gateway:3000 {
 		transport http {
-			response_header_timeout 60s
+			response_header_timeout 90s
 		}
 	}
 }

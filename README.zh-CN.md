@@ -1,7 +1,7 @@
 [![MagpieX — Bring your AI to where you communicate. 在微信里把文件交给 Codex，结果回到同一条私聊。示例报价单按整箱计算](assets/showcase-zh.png)](assets/walkthrough.mp4)
 
 [![Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-0c433b)](LICENSE)
-[![正式版本 v0.2.0](https://img.shields.io/badge/release-v0.2.0-b57b23)](https://github.com/xiaolang0729-a11y/MagpieX/releases/tag/v0.2.0)
+[![正式版本 v0.3.0](https://img.shields.io/badge/release-v0.3.0-b57b23)](https://github.com/xiaolang0729-a11y/MagpieX/releases/tag/v0.3.0)
 [![Gateway checks](https://github.com/xiaolang0729-a11y/MagpieX/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/xiaolang0729-a11y/MagpieX/actions/workflows/checks.yml)
 
 **MagpieX 是一款可自行部署的微信与 Codex 连接器。** 把微信里收到的照片、视频或文档转给助手，直接在私聊里提问、收结果。想接着问，助手会沿用同一条 Codex 云端会话。整个过程都不用切换应用。
@@ -10,7 +10,7 @@
 
 [30 秒演示](assets/walkthrough.mp4) · [安装指南](PRODUCTION.md) · [验收记录](VALIDATION.md)
 
-想先看看使用效果？[下载源码包](https://github.com/xiaolang0729-a11y/MagpieX/archive/refs/tags/v0.2.0.zip)并解压，双击打开 [examples/tour.html](examples/tour.html)。可切换中英文和三种示例，无需 Docker 或账号。录屏前半段是预设对话，后半段是本机网关实际返回的模拟回执。没有使用真实微信聊天记录。
+想先看看使用效果？[下载源码包](https://github.com/xiaolang0729-a11y/MagpieX/archive/refs/tags/v0.3.0.zip)并解压，双击打开 [examples/tour.html](examples/tour.html)。可切换中英文和三种示例，无需 Docker 或账号。录屏前半段是预设对话，后半段是本机网关实际返回的模拟回执。没有使用真实微信聊天记录。
 
 <details>
 <summary>看看照片对比与视频分析示例</summary>
@@ -52,7 +52,7 @@
 
 每组最多 **3 个单独发送的附件**，请在最后一件发出后 **5 分钟内**提问。回执按顺序列出已登记的附件类型，网关会在提问后下载。发 `进度` 或 `/status` 查看状态，发 `取消附件` 或 `/cancel` 放弃待提问的附件。普通回复附带耗时，全文上限为 1,500 个字符。
 
-- **文件大小**　单份文档和含文档的整组附件上限均为 30 MiB。图片和音视频单件最多 10 MiB。不含文档时，整组最多 20 MiB。
+- **文件大小**　单份文档和含文档的整组附件上限均为 100 MiB。图片和音视频单件最多 10 MiB。不含文档时，整组最多 20 MiB。
 - **预览范围**　静态 HEIC/HEIF 照片最多 2450 万像素。PDF 和幻灯片最多检查前 32 页，幻灯片只提取文字。表格公式仅读取已保存的结果，缓存可能过期。基础视频预览采用无声抽帧。
 
 ### 如果文件没收到
@@ -63,7 +63,9 @@
 
 ### 配对工作区后
 
-要结合画面和声音分析原片，需另行配对 Codex 工作区，并具备相应媒体工具。视频和 MP3、M4A、WAV 音频最长 60 秒。配对后开启直接处理模式，还能用语音提问、设置提醒和定时简报，发送 `定时帮助` 查看用法，定时按北京时间执行。每次任务最多回传一张新图，或一份不超过 8 MiB 的 Word、Excel 或 PowerPoint 文件。
+要结合画面和声音分析原片，需另行配对 Codex 工作区，并具备相应媒体工具。视频和 MP3、M4A、WAV 音频最长 60 秒。配对后开启直接处理模式，还能用语音提问、设置提醒和定时简报，发送 `定时帮助` 查看用法，定时按北京时间执行。
+
+**每次任务可回传一张新图或一份新文件。** 例如「把刚才的幻灯片整理成一页 PDF」或「创作一段 10 秒的原创音乐，发我 MP3」。具体能制作哪些文件取决于会话可用的工具。音视频文件每份最多 **20 MiB**，文档、文本、数据和转换后的图片每份最多 **8 MiB**。查看[全部 25 种文件扩展名](PRODUCTION.md#文件回传格式)和[配对升级步骤](PRODUCTION.md#工作区配对与恢复)。
 
 **配对关系绑定指定的网关地址和云端会话。** 新安装的服务可以先做只读问答和附件预览。要使用以上能力，需按照[配对指南](PRODUCTION.md#工作区配对与恢复) 配置自己的 HTTPS 地址并完成配对。语音、文件回传和提醒功能请用自己的手机逐项验证。
 
@@ -145,6 +147,7 @@ flowchart LR
 | 消息接收与路由 | `gateway/ilink.py`、`gateway/protocol.py` |
 | 附件处理 | `gateway/attachments.py`、`gateway/file_references.py`、`gateway/documents.py` |
 | 会话与队列 | `gateway/cloud_cli.py`、`gateway/cloud_queue.py` |
+| 文件类型与校验 | `gateway/result_formats.py`、`gateway/office_worker.py` |
 | 进度与回传 | `gateway/feedback.py`、`gateway/weixin_upload.py` |
 
 在仓库根目录使用 Python 3.12 运行测试。测试使用模拟连接。

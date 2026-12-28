@@ -16,6 +16,7 @@ _SIZE_BANDS = (
     (10 * _MIB, "le10m"),
     (20 * _MIB, "le20m"),
     (30 * _MIB, "le30m"),
+    (attachments.MAX_DOCUMENT_BYTES, "le100m"),
 )
 
 
@@ -24,7 +25,7 @@ def _size(value):
         value = int(value)
     if type(value) is not int or value <= 0:
         return "unknown"
-    return next((label for end, label in _SIZE_BANDS if value <= end), "gt30m")
+    return next((label for end, label in _SIZE_BANDS if value <= end), "gt100m")
 
 
 def _family(name):

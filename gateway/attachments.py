@@ -1,6 +1,7 @@
 """Group short-lived, encrypted Weixin attachment references with the owner's next question."""
 
 import logging
+import re
 from pathlib import PurePosixPath
 
 from . import store as storage
@@ -18,6 +19,9 @@ _DIAG = logging.getLogger("uvicorn.error.magpiex_media")
 AUDIO = {".m4a", ".mp3", ".wav"}
 MOVIES = {".mp4", ".mov"}
 CANCEL = {"/cancel", "取消附件", "取消本组附件"}
+NUMBERED_RETRY = re.compile(
+    r"继续处理\s*第\s*[一二三123１２３]\s*(?:件|份|个)(?:附件|文件|文档)?[。！？!?]?"
+)
 UNSUPPORTED = (
     "暂不支持该格式。请发 JPG、PNG、WebP、HEIC、HEIF、PDF、DOC/DOCX、XLS/XLSX、PPT/PPTX、CSV、TXT、"
     "MP4/MOV 短视频或 MP3/M4A/WAV 音频。"
@@ -174,6 +178,16 @@ def associate(store, account, target, msg, text, blocked, source, *, native_voic
         batch = {**pending, "source": source}
         batch.pop("issues", None)
         return _receipt(store, batch, native_voice, can_upload)
+    if existing and issues and plain and NUMBERED_RETRY.fullmatch(text):
+        # After a failure the same number can now refer to a different attachment.
+        store.put(KEY, {**pending, "source": source})
+        _DIAG.info("magpiex_media stage=admission reason=waiting_choice count=%d", len(existing))
+        retry = "若仍缺件，请补发。" if len(existing) < MAX_FILES else ""
+        return [], (
+            f"当前清单：{inventory(existing)}\n"
+            "只保留了清单中的附件登记信息，编号可能已变，不能按原编号重试。本次未下载或提交。\n"
+            f"{retry}若清单已齐或只处理已收附件，请发「仅处理已收 总结内容」（可替换问题）。"
+        )
 
     if msg.get("prior_card") and not pending:
         issues.append("此前一件缺少附件下载信息，未取得原件。")

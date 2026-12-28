@@ -61,11 +61,13 @@ Send up to three separate attachments. Check the numbered receipt, then ask with
 
 - **Missing download information** — A file card can display a name and size while the original is unavailable. Try quoting that one document or photo file with a text question. This works if WeChat supplies the download information or the quote uniquely identifies a pending file in the same chat. Quoting selects only that file. Otherwise send a saved original from your phone.
 - **Incomplete group** — Send `/status` and check the current list. Resend a missing item if space remains. To proceed with the list, send `仅处理已收 Summarize each file` with a space before your question. Alternatively send `继续处理` and then ask again. Use `/cancel` to discard pending files.
-- **Size and content** — A document and any group containing one must each fit within 30 MiB. Other files are limited to 10 MiB each, with a 20 MiB total for groups without documents. Use native document formats. Older DOC, XLS and PPT files require the original extension. Presentation previews cover text on visible slides within the first 32 slides. For charts or layout, include a screenshot.
+- **Size and content** — A document and any group containing one must each fit within 100 MiB. Other files are limited to 10 MiB each, with a 20 MiB total for groups without documents. Use native document formats. Older DOC, XLS and PPT files require the original extension. Presentation previews cover text on visible slides within the first 32 slides. For charts or layout, include a screenshot.
+
+A deck explicitly labeled `.pptx` can contain up to 4,096 internal files. The preview uses up to 32 MiB of XML for indexes and slides it reads. Skipped media and unread slides do not count against that budget. The whole archive still has size, compression and structural checks. If a slide is too complex, simplify that slide, split the deck or export a PDF. After a failed item drops out, the remaining attachments may change numbers. Use the latest receipt and resend the missing original before asking for a comparison.
 
 ## Optional workspace pairing
 
-Basic image and document previews work without pairing. To use video sound or receive new works, prepare your own HTTPS origin without a port, path or trailing slash. For Docker, use a trusted reverse proxy and set `PUBLIC_URL` to that origin. Avoid logging headers or request bodies. For the document fallback, allow up to 30 MiB on `POST /attach`. Preserve `Origin` and `Content-Length`, and check whether the proxy buffers uploads to disk.
+Basic image and document previews work without pairing. To use video sound or receive new works, prepare your own HTTPS origin without a port, path or trailing slash. For Docker, use a trusted reverse proxy and set `PUBLIC_URL` to that origin. Avoid logging headers or request bodies. For the document fallback, allow up to 100 MiB on `POST /attach`. Preserve `Origin` and `Content-Length`, and check whether the proxy buffers uploads to disk.
 
 1. In the target Codex workspace, use the same source revision. It needs Linux, writable `/workspace` and `/dev/shm`, a platform-provided `CODEX_THREAD_ID`, system Python 3 with cryptography 40+, FFmpeg 7+, ffprobe and prlimit. Check which media tools are available in the session.
 2. In that workspace's private terminal, run the following after replacing the example origin.
@@ -84,6 +86,25 @@ Basic image and document previews work without pairing. To use video sound or re
 ```
 
 Look for **直接处理** in the dashboard. Verify file delivery on your phone with non-sensitive samples. Voice without a transcript can require [additional offline speech setup](PRODUCTION.md#可选的语音听写). A workspace reset requires re-pairing and updating the gateway setting. Use an independent workspace if changing the target session or domain.
+
+**Upgrading an existing pair.** Let active tasks finish and rebuild the gateway with the same private configuration and volume. In the original workspace run step 2 again from the updated source using the original HTTPS address. This preserves the signing key and installs the matching sender and file format rules. Keep the existing gateway setting and run the probes in step 4. Test a new file on your phone.
+
+**Self-hosted reverse proxies.** Update and reload the proxy rules on existing installations. If you use the bundled Caddy setup, apply the current [Caddyfile](Caddyfile). For custom proxies, allow a 100 MiB document on `POST /attach`, 20 MiB plus up to 150 bytes for the filename and separator on `POST /av/office`, and 10 MiB on `POST /av/result`. Keep tighter limits on unrelated routes.
+
+### Receiving a new file
+
+In paired direct mode, request one new file and name the desired format, for example “Create a one-page PDF of this plan.” Each turn can return one generated image or one newly made or converted file. The available tools in your session determine what you can create. A file arrives as a WeChat attachment with its filename and extension. If the phone cannot preview it, save it and use a compatible viewer or player.
+
+| Result | Extensions | Maximum | Export guidance |
+| --- | --- | --- | --- |
+| Audio | mp3, wav, m4a, aac, flac, ogg, opus | 20 MiB | Up to 10 minutes, one mono or stereo track at 8–96 kHz. Try MP3 without cover art |
+| Video | mp4, mov, webm, mkv, avi | 20 MiB | Up to 5 minutes, 1920 × 1080 in either orientation, one video track and at most one audio track. Try MP4 with H.264 and AAC |
+| Office | docx, xlsx, pptx | 8 MiB | Use simple local formulas. Omit macros, external links and embedded objects |
+| PDF | pdf | 8 MiB | Up to 256 pages. Omit encryption, forms, annotations, attachments and scripts |
+| Text and data | txt, md, csv, json | 8 MiB | Use UTF-8. Omit Markdown links and images. Use consistent CSV column counts without formulas and unique JSON keys |
+| Converted images | jpg, jpeg, png, webp, gif | 8 MiB | Strip EXIF and XMP. Up to 20 megapixels per frame, 300 frames and 80 megapixels in total |
+
+The workspace submits only the new file for the current task. The gateway verifies the signature and checks the file in an isolated process. It decodes audio, checks the first video frame and inspects subsequent packets. Some codecs, media layouts and active content are rejected. Re-export in a supported format if needed. For an uncertain delivery, check your phone and the original session before trying again. The gateway avoids automatically resending an unconfirmed attachment.
 
 ### Optional document upload
 

@@ -190,7 +190,7 @@ class DocumentInbox:
         if msg.get("attachments") or msg.get("media_error") or msg.get("voice_transcript"):
             return None
         if text == REQUEST:
-            return "可补传一份不超过 30 MiB 的文档。"
+            return f"可补传一份不超过 {limits.MAX_DOCUMENT_BYTES >> 20} MiB 的文档。"
         lost = self.lost_until > storage.now()
         if self.group:
             # Attachment controls and partial-batch instructions belong to associate().
@@ -303,20 +303,25 @@ class DocumentInbox:
             return 413
 
         # Reserve before the first await. No second writer, including during revocation.
+        if self.cloud.media_lock.locked():
+            return 429
         self.reading = True
         self.used_code, self.code = self.code, None
         slot = self.slot
         length = int(sizes[0])
-        content = bytearray()
         try:
-            async with asyncio.timeout(min(150, self.deadline - storage.now())):
+            async with self.cloud.media_lock, asyncio.timeout(min(270, self.deadline - storage.now())):
+                content = bytearray(length)
+                received = 0
                 async for part in request.stream():
                     if slot != self.slot:
                         return 403
-                    if len(content) + len(part) > length:
+                    end = received + len(part)
+                    if end > length:
                         return 413
-                    content.extend(part)
-            if len(content) != length:
+                    memoryview(content)[received:end] = part
+                    received = end
+            if received != length:
                 return 413
             if slot != self.slot or not self._active():
                 return 403

@@ -10,10 +10,11 @@ import httpx
 from cryptography.hazmat.primitives import padding
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
+from .result_formats import OFFICE, SMALL_FILE, file_name, plausible_file
+
 CDN = "https://novac2c.cdn.weixin.qq.com/c2c/upload"
 MAX_JPEG = 900 * 1024
-MAX_OFFICE = 8 * 1024 * 1024
-_OFFICE_NAME = re.compile(r"[a-zA-Z0-9一-鿿][a-zA-Z0-9一-鿿_-]{0,47}\.(?:docx|xlsx|pptx)")
+MAX_OFFICE = SMALL_FILE
 _TICKET = re.compile(r"[!-~]{1,8192}")
 _QUERY = re.compile(r"(?:[A-Za-z0-9._~+!$'()*,:;=@/&-]|%[0-9A-Fa-f]{2})+")
 
@@ -51,21 +52,19 @@ def prepare(owner: str, jpeg: bytes) -> tuple[dict, bytes]:
 
 
 def office_name(name):
-    return (
-        isinstance(name, str)
-        and bool(_OFFICE_NAME.fullmatch(name))
-        and not re.fullmatch(r"CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]", name.split(".")[0], re.IGNORECASE)
-    )
+    return file_name(name) and name.rsplit(".", 1)[1] in OFFICE
 
 
 def prepare_office(owner: str, filename: str, body: bytes) -> tuple[dict, bytes]:
-    # Only authenticated, offline-validated Office results reach the encrypted outbox.
-    if not (
-        office_name(filename)
-        and isinstance(body, bytes)
-        and body.startswith(b"PK\x03\x04")
-        and len(body) <= MAX_OFFICE
-    ):
+    if not office_name(filename):
+        raise ValueError
+    return prepare_file(owner, filename, body)
+
+
+def prepare_file(owner: str, filename: str, body: bytes) -> tuple[dict, bytes]:
+    # Files are fully validated offline before storage. Check the restored envelope
+    # again here without opening containers or decoding media in the app process.
+    if not isinstance(body, bytes) or not plausible_file(filename, body):
         raise ValueError
     return _prepare(owner, body, 3)
 
@@ -109,7 +108,7 @@ async def upload(
     client: httpx.AsyncClient, config: dict, fields: dict, encrypted: bytes, *, filename: str | None = None
 ) -> dict:
     if (filename is None and fields["media_type"] != 1) or (
-        filename is not None and (fields["media_type"] != 3 or not office_name(filename))
+        filename is not None and (fields["media_type"] != 3 or not file_name(filename))
     ):
         raise ValueError
     # Build a fresh request. The authenticated iLink headers and the shared
@@ -119,7 +118,7 @@ async def upload(
         _url(config, fields["filekey"]),
         content=encrypted,
         headers={"Content-Type": "application/octet-stream"},
-        extensions={"timeout": httpx.Timeout(12, connect=6).as_dict()},
+        extensions={"timeout": httpx.Timeout(12, connect=6, write=90 if filename else 12).as_dict()},
     )
     response = await client.send(request, auth=None, follow_redirects=False, stream=True)
     try:

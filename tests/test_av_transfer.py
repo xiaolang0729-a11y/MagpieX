@@ -13,6 +13,7 @@ from unittest.mock import AsyncMock
 import httpx
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from starlette.requests import Request
 from test_audio_track import recording
 from test_cloud_flow import message
 from test_media_flow import incoming
@@ -143,6 +144,26 @@ def test_revoke_before_download(paired, event, monkeypatch):
         if event == "signout":
             gw.device.reject_login()
         assert client.post("/av/pull", headers=signed(batch)).status_code == 410
+
+
+@pytest.mark.parametrize("revoke", [False, True])
+def test_claimed_stream_stops_on_turn_end_or_revocation(paired, revoke):
+    _, gw, _ = paired
+
+    async def consume():
+        with gw.av.publish([(1, "video", b"x" * 70000)], gw.generation) as batch:
+            headers = [(k.lower().encode(), v.encode()) for k, v in signed(batch).items()]
+            request = Request({"type": "http", "headers": headers, "query_string": b""})
+            stream = gw.av.pull(request, gw).body_iterator
+            assert await anext(stream)
+            assert len(await anext(stream)) == 65536
+            if revoke:
+                gw.revoke_media()
+                assert [chunk async for chunk in stream] == []
+        assert [chunk async for chunk in stream] == []
+        assert gw.av.delivered is None
+
+    asyncio.run(consume())
 
 
 def test_no_receiver_outside_declared_deployment(production):

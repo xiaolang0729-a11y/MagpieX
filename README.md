@@ -1,7 +1,7 @@
 [![MagpieX — Bring your AI to where you communicate. Send a quote in WeChat and get the cost of whole cartons back in the same chat.](assets/showcase.png)](assets/walkthrough.mp4)
 
 [![Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-0c433b)](LICENSE)
-[![Release v0.2.0](https://img.shields.io/badge/release-v0.2.0-b57b23)](https://github.com/xiaolang0729-a11y/MagpieX/releases/tag/v0.2.0)
+[![Release v0.3.0](https://img.shields.io/badge/release-v0.3.0-b57b23)](https://github.com/xiaolang0729-a11y/MagpieX/releases/tag/v0.3.0)
 [![Gateway checks](https://github.com/xiaolang0729-a11y/MagpieX/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/xiaolang0729-a11y/MagpieX/actions/workflows/checks.yml)
 
 **MagpieX is a self-hosted bridge between WeChat and Codex.** Forward a photo, video or document to your assistant in WeChat. Get answers in the same private chat and continue your existing Codex cloud session without switching apps.
@@ -10,7 +10,7 @@
 
 [30-second walkthrough](assets/walkthrough.mp4) · [Setup guide](SETUP.md) · [Validation notes](VALIDATION.md)
 
-To explore without Docker or an account, [download the source ZIP](https://github.com/xiaolang0729-a11y/MagpieX/archive/refs/tags/v0.2.0.zip), extract it, then open [examples/tour.html](examples/tour.html) in a browser. Switch between English and Chinese. The silent walkthrough starts with three scripted examples and then shows a real local gateway returning simulated receipts. All data is fictional.
+To explore without Docker or an account, [download the source ZIP](https://github.com/xiaolang0729-a11y/MagpieX/archive/refs/tags/v0.3.0.zip), extract it, then open [examples/tour.html](examples/tour.html) in a browser. Switch between English and Chinese. The silent walkthrough starts with three scripted examples and then shows a real local gateway returning simulated receipts. All data is fictional.
 
 <details>
 <summary>See a photo comparison and a video review</summary>
@@ -52,7 +52,7 @@ In a connected private chat, use everyday language. The `/codex` prefix is optio
 
 Send up to **3 separate attachments** and ask within **5 minutes** of the last one. The receipt lists the items by type and order. The gateway downloads them when you ask. Use `/status` to check progress or `/cancel` to discard pending attachments. Ordinary replies include elapsed time and have a 1,500-character limit.
 
-- **Size limits.** A document or a batch containing a document can be up to 30 MiB. Photos, video and audio are limited to 10 MiB each. A batch without documents is limited to 20 MiB.
+- **Size limits.** A document or a batch containing a document can be up to 100 MiB. Photos, video and audio are limited to 10 MiB each. A batch without documents is limited to 20 MiB.
 - **Preview limits.** Still HEIC/HEIF photos can be up to 24.5 megapixels. The gateway checks up to 32 PDF pages or slides. Slide previews contain text only. Spreadsheet formulas use saved results, which can be stale. Basic video previews use silent frames.
 
 ### If a file is missing
@@ -63,7 +63,9 @@ If the receipt lists only part of a batch, check the list before proceeding. You
 
 ### With a paired workspace
 
-Full video and audio analysis requires a separately paired Codex workspace and available media tools. Video clips and MP3, M4A or WAV audio can be up to 60 seconds. Paired direct mode adds voice questions, reminders and scheduled briefings. Send `定时帮助` for scheduling instructions (UTC+8). A task can return one new image or one Word, Excel or PowerPoint file (up to 8 MiB for documents).
+Full video and audio analysis requires a separately paired Codex workspace and available media tools. Video clips and MP3, M4A or WAV audio can be up to 60 seconds. Paired direct mode adds voice questions, reminders and scheduled briefings. Send `定时帮助` for scheduling instructions (UTC+8).
+
+**Ask for one new file per task.** For example, “Turn those slides into a one-page PDF” or “Make a 10-second original MP3 jingle.” With the right tools, the assistant can return one generated image or one file to your private chat. Audio and video files can be up to **20 MiB**. Documents, text, data and converted images can be up to **8 MiB**. See [all 25 file extensions and upgrade steps](SETUP.md#receiving-a-new-file).
 
 **Pairing is specific to a gateway address and cloud session.** Fresh installations start with read-only questions and previews. To enable the features above, configure your own HTTPS endpoint and pair your workspace as described in the [pairing guide](SETUP.md#optional-workspace-pairing). Verify voice input, file delivery and reminders on your own phone.
 
@@ -145,6 +147,7 @@ flowchart LR
 | Message intake and routing | `gateway/ilink.py`, `gateway/protocol.py` |
 | Attachment handling | `gateway/attachments.py`, `gateway/file_references.py`, `gateway/documents.py` |
 | Session and queue | `gateway/cloud_cli.py`, `gateway/cloud_queue.py` |
+| File types and validation | `gateway/result_formats.py`, `gateway/office_worker.py` |
 | Progress and delivery | `gateway/feedback.py`, `gateway/weixin_upload.py` |
 
 Run the tests from the repository root with Python 3.12. Tests use simulated connections.

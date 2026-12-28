@@ -80,7 +80,7 @@ def test_upload_controls_and_codes_are_local(paired):
     assert code not in wx.sent[-1][1]
     assert upload(c, code, origin="https://untrusted.invalid").status_code == 403
     assert upload(c, code, fmt="exe").status_code == 415
-    assert upload(c, code, **{"content-length": str((30 << 20) + 1)}).status_code == 413
+    assert upload(c, code, **{"content-length": str((100 << 20) + 1)}).status_code == 413
     assert upload(c, code, **{"content-encoding": "gzip"}).status_code == 415
     assert upload(c, code).status_code == 200
     handle(paired, message(21, code))
@@ -265,10 +265,22 @@ def test_large_upload_flows_to_isolated_decoder(paired, monkeypatch):
     import test_pdf_delivery as pdf
 
     c, gw, _ = paired
-    monkeypatch.setattr(pdf, "SIZE", 13 << 20)
+    monkeypatch.setattr(pdf, "SIZE", 100 << 20)
     code = offer(paired)
     assert upload(c, code, pdf.pdf_bytes(), "pdf").status_code == 200
     handle(paired, message(2, "总结这份文档内容。"))
     gw.cloud.runner.run.assert_awaited_once()
     assert pdf.TEXT in gw.cloud.runner.run.await_args.kwargs["parts"][0]["content"]
     assert gw.cloud.inbox.content is None
+
+
+def test_busy_upload_preserves_grant_for_retry(paired):
+    c, gw, _wx = paired
+    code = offer(paired)
+    lock = gw.cloud.media_lock
+    assert c.portal.call(lock.acquire)
+    try:
+        assert upload(c, code).status_code == 429
+    finally:
+        c.portal.call(lock.release)
+    assert upload(c, code).status_code == 200

@@ -2,6 +2,8 @@
 
 import os
 import runpy
+import subprocess
+import sys
 from hashlib import sha256
 from uuid import uuid4
 
@@ -97,6 +99,36 @@ def test_no_default_destination_for_uninstalled_helpers():
     ]:
         with pytest.raises(ValueError, match="not installed"):
             helper.request(*args)
+
+
+def test_isolated_paired_sender_has_its_own_file_rules(workspace, capsys, tmp_path):
+    pair_av.install(ORIGIN)
+    capsys.readouterr()
+    helper = pair_av.HOME / "submit_office.py"
+    rules = pair_av.HOME / "result_formats.py"
+    assert rules.read_bytes() == (pair_av.ROOT / "gateway" / rules.name).read_bytes()
+    # Build a request against a disposable workspace. Never open a connection.
+    script = """
+import runpy, sys
+from pathlib import Path
+sender = runpy.run_path(sys.argv[1])
+base = Path.cwd()
+batch = "ab" * 16
+directory = base / ("bd-office-" + batch)
+directory.mkdir(mode=0o700)
+(directory / "sample.txt").write_bytes(b"generated file")
+request = sender["request"]
+request.__globals__["BASE"] = base
+req = request(batch)
+assert req.full_url == sys.argv[2] + "/av/office"
+assert req.data == b"sample.txt\\ngenerated file"
+"""
+    subprocess.run(
+        [sys.executable, "-I", "-B", "-c", script, str(helper), ORIGIN],
+        cwd=tmp_path,
+        check=True,
+        timeout=15,
+    )
 
 
 def test_installer_rejects_unsafe_state(workspace):

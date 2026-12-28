@@ -16,10 +16,10 @@ VIDEO = {"kind": "video"}
 
 
 def test_only_supported_document_references_receive_larger_allowance():
-    assert attachments.MAX_DOCUMENT_BYTES == 30 * MIB
+    assert attachments.MAX_DOCUMENT_BYTES == 100 * MIB
     assert (attachments.MAX_FILE_BYTES, attachments.MAX_BATCH_BYTES) == (10 * MIB, 20 * MIB)
     for suffix in (".pDF", ".DOC", ".docx", ".xLs", ".xlsx", ".PPT", ".pptx", ".csv", ".txt"):
-        assert attachments.file_limit({**PDF, "name": "文档" + suffix}) == 30 * MIB
+        assert attachments.file_limit({**PDF, "name": "文档" + suffix}) == 100 * MIB
     for ref in (VIDEO, {"kind": "voice"}, {**VIDEO, "name": "x.pdf"}, {"kind": "file"}):
         assert attachments.file_limit(ref) == 10 * MIB
     for suffix in (".pdf.exe", ".jpg", ".mp4", ".wav", ".xlsm", ".pptm", ".docm"):
@@ -27,18 +27,18 @@ def test_only_supported_document_references_receive_larger_allowance():
 
 
 @pytest.mark.skipif(not sys.platform.startswith("linux"), reason="Linux seccomp worker")
-@pytest.mark.parametrize("size", [13 * MIB, 30 * MIB])
+@pytest.mark.parametrize("size", [13 * MIB, 30 * MIB, 100 * MIB])
 def test_large_pdf_through_production_decoder(monkeypatch, size):
     monkeypatch.setattr(pdf, "SIZE", size)
     content = pdf.pdf_bytes()
     assert len(content) == size
     link = SimpleNamespace(download_media=AsyncMock(return_value=content))
     parts, images = asyncio.run(media_pipeline.prepare(link, [PDF]))
-    link.download_media.assert_awaited_once_with(PDF, 30 * MIB)
+    link.download_media.assert_awaited_once_with(PDF, 100 * MIB)
     assert not images and parts[0]["format"] == "pdf" and pdf.TEXT in parts[0]["content"]
 
 
-@pytest.mark.parametrize("kind,size", [(".pdf", 30 * MIB + 1), ("image", 10 * MIB + 1)])
+@pytest.mark.parametrize("kind,size", [(".pdf", 100 * MIB + 1), ("image", 10 * MIB + 1)])
 def test_reject_oversized_payload_before_worker_launch(monkeypatch, kind, size):
     launch = AsyncMock()
     monkeypatch.setattr(asyncio, "create_subprocess_exec", launch)

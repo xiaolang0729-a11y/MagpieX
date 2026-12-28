@@ -1,13 +1,18 @@
 """Check diagnostic outcomes without capturing, storing or replaying genuine file content."""
 
+import asyncio
 import logging
+import sys
 import time
+from types import SimpleNamespace
 
 import pytest
 from test_file_ingress import BODY, CARD, FINAL, FULL, HASH, ITEM_ID, NAME, PART
+from test_presentation_input import xml_deck, xml_slide
 from test_weixin_media import ENCRYPTED, PARAM, packet, poll
 
-from gateway import file_references
+from gateway import file_references, media_pipeline
+from gateway.media_limits import PPTX_ERRORS
 
 
 @pytest.fixture(autouse=True)
@@ -17,6 +22,22 @@ def trace_level(caplog):
 
 def profiles(caplog):
     return [r.getMessage() for r in caplog.records if "stage=file_profile " in r.getMessage()]
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="Linux seccomp worker")
+def test_pptx_diagnostics_only_log_the_bounded_failure_category(caplog):
+    refs = [{"kind": "file", "name": f"private-name-{i}.pptx"} for i in range(2)]
+
+    async def download(ref, limit):
+        extra = {"ppt/media/private-asset.jpeg": bytes(2 << 20)} if ref == refs[1] else None
+        return xml_deck(xml_slide("private-slide"), extra=extra)
+
+    with pytest.raises(media_pipeline.MediaError) as error:
+        asyncio.run(media_pipeline.prepare(SimpleNamespace(download_media=download), refs))
+    assert error.value.failed_index == 1
+    assert str(error.value) == PPTX_ERRORS["pptx_ratio"]
+    assert "stage=parse reason=rejected format=.pptx index=2 detail=pptx_ratio" in caplog.text
+    assert "private-" not in caplog.text and str(error.value) not in caplog.text
 
 
 def test_ordinary_and_forwarded_shapes_are_comparable_and_private(caplog):
@@ -69,7 +90,9 @@ def test_ordinary_and_forwarded_shapes_are_comparable_and_private(caplog):
         (10 << 20, "le10m"),
         ((10 << 20) + 1, "le20m"),
         (30 << 20, "le30m"),
-        ((30 << 20) + 1, "gt30m"),
+        ((30 << 20) + 1, "le100m"),
+        (100 << 20, "le100m"),
+        ((100 << 20) + 1, "gt100m"),
         (0, "unknown"),
         (True, "unknown"),
         (["private"], "unknown"),

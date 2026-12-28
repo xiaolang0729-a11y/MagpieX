@@ -15,11 +15,12 @@ from .ilink import ILinkError, SessionExpired
 from .media_pipeline import UNAVAILABLE, MediaError, prepare
 from .policy import looks_sensitive
 from .prefetch import Prefetch
+from .result_formats import OFFICE
 from .store import CLOUD_WAIT_LIMIT, StateError, new_id, now
 
 EVENT = "wechat.message"
 VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26")
-INFO = {"name": "magpiex", "title": "MagpieX", "version": "0.2.0"}
+INFO = {"name": "magpiex", "title": "MagpieX", "version": "0.3.0"}
 CAPS = {"tools": {}, "events": {}}
 
 
@@ -167,7 +168,7 @@ class Gateway:
             self.feedback.reset()
         self._busy_preview = None
         if self.av:
-            self.av.current = None
+            self.av.revoke()
         if self.image_result:
             self.image_result.current = None
         if self.office_result:
@@ -363,13 +364,15 @@ class Gateway:
                             try:
                                 if "result_file" in data:
                                     filename, encoded = data["result_file"]
-                                    await self.ilink.send_office(
+                                    is_office = filename.rsplit(".", 1)[-1] in OFFICE
+                                    send = self.ilink.send_office if is_office else self.ilink.send_file
+                                    await send(
                                         account,
                                         account["user_id"],
                                         data["context"],
                                         filename,
                                         base64.b64decode(encoded, validate=True),
-                                        new_id("office"),
+                                        new_id("office" if is_office else "file"),
                                         **extra,
                                     )
                                 else:
@@ -438,10 +441,17 @@ class Gateway:
                     else:
                         originals = [] if self.av else None
                         refs = data["attachments"]
-                        source = self.prefetch.take(self.ilink, generation, row["id"], refs)
-                        if self.cloud.inbox and any("upload" in ref for ref in refs):
-                            source = self.cloud.inbox.reader(source)
-                        parts, images = await prepare(source, refs, originals=originals)
+                        async with self.cloud.media_lock:
+                            # The route can change while another upload owns the memory budget.
+                            if generation != self.generation or self.poll_state == "expired":
+                                self.cloud.result(row, data, error="route_changed")
+                                if self.feedback:
+                                    self.feedback.stop(row["id"])
+                                return True
+                            source = self.prefetch.take(self.ilink, generation, row["id"], refs)
+                            if self.cloud.inbox and any("upload" in ref for ref in refs):
+                                source = self.cloud.inbox.reader(source)
+                            parts, images = await prepare(source, refs, originals=originals)
                     # A disconnect, rebind or session expiry during download must
                     # not allow a late attachment to start a turn.
                     if generation != self.generation or self.poll_state == "expired":

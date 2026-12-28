@@ -15,7 +15,7 @@ from contextlib import closing
 
 from defusedxml import ElementTree
 
-from .media_limits import MAX_DOCUMENT_BYTES
+from .media_limits import MAX_DOCUMENT_BYTES, PPTX_ERRORS, PPTX_MAX_PARTS
 
 MAX_CHARS = 16_000
 MAX_PAGES = 32
@@ -25,6 +25,13 @@ MAX_ROWS = 300
 MAX_COLS = 40
 MAX_SHEETS = 8
 MIB = 1024 * 1024
+_OFFICE_BUDGET = 32 * MIB
+_OFFICE_MAX_PARTS = 512
+_SLIDE_XML = re.compile(r"ppt/slides/[^/]+\.xml")
+_IGNORED_MEDIA = re.compile(
+    r"(?:ppt|word|xl)/media/[^/]+\."
+    r"(?:jpe?g|png|gif|bmp|tiff?|webp|emf|wmf|svg|heic|heif|mp[34]|m4[av]|wav|avi|mov|wmv)"
+)
 _TRUNCATED = "\n【内容已截断，未完整读取，请缩小文件范围后重发。】"
 _BAD_PACKAGE = "文档损坏、加密或格式不符，请另存为普通文件后重发。"
 _TOO_COMPLEX = "文档过大或结构过于复杂，请拆分后重发。"
@@ -34,6 +41,16 @@ _EMPTY = "未提取到可读正文，请改发截图或纯文本。"
 
 class _Rejected(ValueError):
     """Only constant, non-sensitive messages are safe to expose to the sender."""
+
+
+class _PptxInput(zipfile.ZipFile):
+    """Only explicit PPTX input can use a larger directory and lazy slide budget."""
+
+    xml_remaining = _OFFICE_BUDGET
+
+
+def _complexity(pptx_input, reason):
+    return _Rejected(PPTX_ERRORS[reason] if pptx_input else _TOO_COMPLEX)
 
 
 class _Preview:
@@ -111,10 +128,16 @@ def _pdf(payload, out):
                         out.truncated = True
 
 
-def _check_package(archive):
+def _check_package(archive, *, text_only=False):
     files = archive.infolist()
-    if len(files) > 512 or sum(f.file_size for f in files) > 32 * MIB:
-        raise _Rejected(_TOO_COMPLEX)
+    deck = text_only and isinstance(archive, _PptxInput)
+    # Keep the combined expanded size bounded, even for parts we never open.
+    budget = _OFFICE_BUDGET
+    allowance = MAX_DOCUMENT_BYTES if text_only else 0
+    if len(files) > (PPTX_MAX_PARTS if deck else _OFFICE_MAX_PARTS):
+        raise _complexity(deck, "pptx_entries")
+    if sum(f.file_size for f in files) > budget + allowance:
+        raise _complexity(deck, "pptx_total")
     names = set()
     for info in files:
         name = info.filename.casefold()
@@ -133,14 +156,30 @@ def _check_package(archive):
             or info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)
         ):
             raise _Rejected(_UNSAFE)
-        if info.file_size > 10 * MIB or info.file_size > max(MIB, 200 * info.compress_size):
-            raise _Rejected(_TOO_COMPLEX)
+        if info.file_size > max(MIB, 200 * info.compress_size):
+            raise _complexity(deck, "pptx_ratio")
+        if not (text_only and _IGNORED_MEDIA.fullmatch(name)):
+            if info.file_size > 10 * MIB:
+                raise _complexity(deck, "pptx_member")
+            # Only presentation order determines which slides are read. Charge
+            # those in _xml instead of charging every slide beyond the preview.
+            # Notes, embeddings and other parts retain the original total cap.
+            if not (deck and _SLIDE_XML.fullmatch(name)):
+                budget -= info.file_size
+                if budget < 0:
+                    raise _complexity(deck, "pptx_total")
         names.add(name)
 
 
 def _xml(archive, path):
-    if archive.getinfo(path).file_size > 6 * MIB:
-        raise _Rejected(_TOO_COMPLEX)
+    size = archive.getinfo(path).file_size
+    deck = isinstance(archive, _PptxInput)
+    if size > 6 * MIB:
+        raise _complexity(deck, "pptx_xml_bytes")
+    if deck:
+        archive.xml_remaining -= size
+        if archive.xml_remaining < 0:
+            raise _complexity(deck, "pptx_text_budget")
     with archive.open(path) as stream:
         events = ElementTree.iterparse(stream, ("start", "end"), forbid_dtd=True)
         depth = count = 0
@@ -149,7 +188,7 @@ def _xml(archive, path):
                 depth += 1
                 count += 1
                 if depth > 64 or count > 80_000:
-                    raise _Rejected(_TOO_COMPLEX)
+                    raise _complexity(deck, "pptx_xml_shape")
             else:
                 depth -= 1
     return events.root
@@ -163,14 +202,18 @@ def _office(payload, suffix, out):
     end = payload.rfind(b"PK\x05\x06", -65557)
     if end < 0 or end + 22 > len(payload):
         raise _Rejected(_BAD_PACKAGE)
-    if (
-        int.from_bytes(payload[end + 10 : end + 12], "little") > 512
-        or int.from_bytes(payload[end + 12 : end + 16], "little") > MIB
-        or payload[end - 20 : end - 16] == b"PK\x06\x07"
+    deck = suffix == ".pptx"
+    if int.from_bytes(payload[end + 12 : end + 16], "little") > MIB or (
+        payload[end - 20 : end - 16] == b"PK\x06\x07"
     ):
-        raise _Rejected(_TOO_COMPLEX)
-    with zipfile.ZipFile(io.BytesIO(payload)) as archive:
-        _check_package(archive)
+        raise _complexity(deck, "pptx_directory")
+    if int.from_bytes(payload[end + 10 : end + 12], "little") > (
+        PPTX_MAX_PARTS if deck else _OFFICE_MAX_PARTS
+    ):
+        raise _complexity(deck, "pptx_entries")
+    archive_type = _PptxInput if deck else zipfile.ZipFile
+    with archive_type(io.BytesIO(payload)) as archive:
+        _check_package(archive, text_only=True)
         types = _xml(archive, "[Content_Types].xml")
         if any(
             re.search(r"macroenabled|vbaproject|macrosheet", part.get("ContentType", ""), re.IGNORECASE)
@@ -191,6 +234,8 @@ def _office(payload, suffix, out):
             from .presentation_input import pptx
 
             pptx(archive, out)
+            if deck and out.truncated and not out.has_content:
+                raise _Rejected(PPTX_ERRORS["pptx_no_text"])
         else:
             _workbook(archive, out)
         return suffix
@@ -383,7 +428,7 @@ def extract_document(payload: bytes, suffix: str) -> tuple[str, list[bytes]]:
     if not isinstance(payload, bytes) or not payload:
         raise _Rejected(_EMPTY)
     if len(payload) > MAX_DOCUMENT_BYTES:
-        raise _Rejected("文档超过 30 MiB，请拆分后重发。")
+        raise _Rejected(f"文档超过 {MAX_DOCUMENT_BYTES // MIB} MiB，请拆分后重发。")
     out = _Preview()
     try:
         if suffix == ".pdf":

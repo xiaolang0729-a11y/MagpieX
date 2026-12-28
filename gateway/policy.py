@@ -47,7 +47,8 @@ SECRET = re.compile(
 )
 _PRIVATE_FIELD = re.compile(
     r"(?:密码|密钥|验证码|口令|设备码|授权码|私钥|password|(?:admin|data|api)[_ -]?key|"
-    r"(?:access|refresh|context|bot)[_ -]?token|device[_ -]?code|client[_ -]?secret|"
+    r"(?:access|refresh|context|bot)[_ -]?token|device[_ -]?code|(?:client|app)[_ -]?secret|"
+    r"session[_ -]?key|"
     r"codex_(?:cloud_)?thread_id|magpiex_av_pair)[ \"']*[:=\t\r\n]\s*\S+",
     re.IGNORECASE,
 )

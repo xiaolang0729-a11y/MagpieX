@@ -215,7 +215,7 @@ def test_invalid_batches_never_submit_partial_queries(production):
             assert fragment in reply and "do-not-print" not in reply and "private ticket" not in reply
             if fragment == "下载失败":
                 assert "下载原件" in reply and "「文件」App" in reply
-                assert all(text in reply for text in ("10 MiB", "20 MiB", "30 MiB", "「文件」发送"))
+                assert all(text in reply for text in ("10 MiB", "20 MiB", "100 MiB", "「文件」发送"))
                 assert "补传文件" not in reply
                 assert "已过期" not in reply and "已重试" not in reply
 

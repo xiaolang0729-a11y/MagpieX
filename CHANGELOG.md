@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.3.0 · 2026-12-28
+
+### Larger documents and new file replies
+
+- Ask for a new MP3, WAV, MP4, PDF or another supported file in paired direct mode. Each task can return one generated image or one new file to your own WeChat chat. Across 25 file extensions, the limit is 20 MiB for audio and video, 8 MiB for documents, text, data and converted images. Creation depends on the tools in your session.
+- Send a document up to 100 MiB in WeChat or through the optional upload page. A group containing a document shares the 100 MiB limit. Input limits for photos, audio and video stay the same.
+- Preview text from larger PPTX decks with up to 4,096 internal files. Previews still cover visible slides within the first 32. If a file fails, follow the specific recovery tip and check the current list before continuing.
+- **Upgrading** — Keep the existing configuration and volume. Rebuild the gateway, update your reverse proxy and rerun the pairing installer in the original workspace with the original HTTPS address. This refreshes the file sender and format rules while keeping your key. [Formats and setup](https://github.com/xiaolang0729-a11y/MagpieX/blob/v0.3.0/SETUP.md#optional-workspace-pairing)
+
+### 大文档与多格式文件回传
+
+- 在已配对的「直接处理」模式中，可以要求助手制作 MP3、WAV、MP4、PDF 等文件。每次任务可向本人微信私聊回传一张新图或一份新文件。共支持 25 种文件扩展名，音视频每份最多 20 MiB，文档、文本、数据和转换后的图片每份最多 8 MiB。可制作的内容取决于会话工具。
+- 微信发来的单份文档和网页补传的文档最多 100 MiB。含文档时，整组附件合计最多 100 MiB。图片、音频和视频的接收上限保持不变。
+- 支持内部文件多达 4096 个的 PPTX，仍只提取前 32 页范围内可见幻灯片的文字。部分附件失败时，可根据提示补发并核对最新清单。
+- **升级步骤**　保留原配置和数据卷，重建网关并更新反向代理。用原 HTTPS 地址在原工作区再次运行配对安装器，复用原密钥并更新提交程序与格式表。[文件格式](https://github.com/xiaolang0729-a11y/MagpieX/blob/v0.3.0/PRODUCTION.md#文件回传格式) · [升级指南](https://github.com/xiaolang0729-a11y/MagpieX/blob/v0.3.0/PRODUCTION.md#工作区配对与恢复)
+
 ## v0.2.0 · 2026-12-27
 
 ### Working with files in WeChat
