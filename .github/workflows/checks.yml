@@ -13,6 +13,8 @@ jobs:
   tests:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    outputs:
+      release: ${{ steps.plan.outputs.ready }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -36,6 +38,12 @@ jobs:
           .venv/bin/python -m pip install playwright==1.62.0
           .venv/bin/python -m playwright install chromium --only-shell
           .venv/bin/python tools/check_dashboard.py
+      - name: Check for an unpublished stable version
+        id: plan
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'xiaolang0729-a11y/MagpieX'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3.12 -I tools/release.py --plan
   media:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -72,3 +80,25 @@ jobs:
             | python3.12 -c 'import json,sys; r=json.load(sys.stdin); assert r["accepted"] and r["agent"]=="codex" and "hello" in r["reply"]'
       - name: Install and recreate an isolated production container without credentials
         run: python3.12 -m tools.check_install
+
+  release:
+    needs: [tests, media, install]
+    if: >-
+      success() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      github.repository == 'xiaolang0729-a11y/MagpieX' && needs.tests.outputs.release == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency:
+      group: magpiex-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Tag the tested commit and publish bilingual release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3.12 -I tools/release.py --publish
