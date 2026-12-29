@@ -30,6 +30,7 @@ from .pilot import Pilot
 from .production import check_files, pin_storage, validate_layout
 from .protocol import Gateway, RPCError
 from .store import StateError, Store, now
+from .workspace_turn import WorkspaceTurns
 
 STATIC = Path(__file__).with_name("static")
 SAFE_HOSTS = "chatgpt.com,*.chatgpt.com,openai.com,*.openai.com"
@@ -94,6 +95,9 @@ def create_app(settings=None, *, transport=None, delivery=None, workers=True):
         "1",
     ):
         raise ValueError("Production and natural-language switches must be 0 or 1")
+    owner_mode = cfg.get("MAGPIEX_OWNER_TURNS", "0")
+    if owner_mode not in ("0", "1"):
+        raise ValueError("MAGPIEX_OWNER_TURNS must be 0 or 1")
     cloud_mode = cfg.get("CODEX_CLOUD_MODE", "off")
     if cloud_mode not in ("off", "review", "auto"):
         raise ValueError("Invalid CODEX_CLOUD_MODE")
@@ -188,7 +192,10 @@ def create_app(settings=None, *, transport=None, delivery=None, workers=True):
                 gateway.image_result = ImageResult(cloud.target, gateway.av.public.public_bytes_raw())
                 gateway.office_result = OfficeResult(cloud.target, gateway.av.public.public_bytes_raw())
                 gateway.ilink.native_voice = True
-                cloud.enable_direct()
+                if owner_mode == "1":
+                    gateway.turns = WorkspaceTurns(origin, gateway.av)
+                    runner.owner_timeout = 1800
+                cloud.enable_direct(owner_turns=gateway.turns is not None)
                 cloud.inbox = DocumentInbox(origin, cloud)
 
                 runner.timeout = 600  # Image generation may take several minutes.
@@ -316,6 +323,12 @@ def create_app(settings=None, *, transport=None, delivery=None, workers=True):
         async def pull_av(request: Request):
             return gateway.av.pull(request, gateway)
 
+    if gateway.turns:
+
+        @app.post("/av/turn")
+        async def read_turn(request: Request):
+            return gateway.turns.exchange(request, gateway)
+
     if gateway.image_result:
 
         @app.post("/av/result")
@@ -346,6 +359,7 @@ def create_app(settings=None, *, transport=None, delivery=None, workers=True):
             data["cloud"] = gateway.cloud.status()
             data["cloud"].update(production=production, natural=natural)
             data["cloud"]["direct_tasks"] = gateway.cloud.direct_tasks
+            data["cloud"]["owner_turns"] = gateway.cloud.owner_turns
             if gateway.cloud.controls:
                 data["cloud"]["operations"] = gateway.cloud.controls.summary()
             if gateway.feedback:

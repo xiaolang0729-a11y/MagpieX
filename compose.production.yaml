@@ -14,6 +14,7 @@ services:
       GATEWAY_MODE: live
       PUBLIC_URL: "${PUBLIC_URL:-http://127.0.0.1:3000}"
       MAGPIEX_AV_PAIR: "${MAGPIEX_AV_PAIR:-}"
+      MAGPIEX_OWNER_TURNS: "${MAGPIEX_OWNER_TURNS:-0}"
       ADMIN_KEY: "${ADMIN_KEY:?Set ADMIN_KEY in the private .env}"
       DATA_KEY: "${DATA_KEY:?Set DATA_KEY in the private .env}"
       CODEX_CLOUD_THREAD_ID: "${CODEX_CLOUD_THREAD_ID:?Set the original Codex Cloud thread UUID}"

@@ -23,11 +23,13 @@ def session(tmp_path, monkeypatch):
     monkeypatch.setattr(start, "check_port", lambda live, *, port=None, required=False: None)
     monkeypatch.setattr(start.sys, "platform", "linux")
     monkeypatch.setenv("MAGPIEX_AV_PAIR", "unrelated")
+    monkeypatch.setenv("MAGPIEX_OWNER_TURNS", "1")
     monkeypatch.setenv("CODEX_CLOUD_THREAD_ID", "unrelated")
     invocations = []
 
     def docker(cmd, *, env, check):
         assert "CODEX_CLOUD_THREAD_ID" not in env and "MAGPIEX_AV_PAIR" not in env
+        assert "MAGPIEX_OWNER_TURNS" not in env
         invocations.append(cmd)
         return subprocess.CompletedProcess(cmd, 0)
 

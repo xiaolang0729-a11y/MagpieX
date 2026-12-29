@@ -24,6 +24,9 @@ services:
         value: auto
       - key: CODEX_CLOUD_NATURAL
         value: '1'
+      # Enable only with a trusted workspace and your own MAGPIEX_AV_PAIR.
+      - key: MAGPIEX_OWNER_TURNS
+        value: '0'
       - key: CODEX_CLOUD_THREAD_ID
         sync: false
       - key: ADMIN_KEY

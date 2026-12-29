@@ -1,7 +1,7 @@
 [![MagpieX — Bring your AI to where you communicate. 在微信里把文件交给 Codex，结果回到同一条私聊。示例报价单按整箱计算](assets/showcase-zh.png)](assets/walkthrough.mp4)
 
 [![Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-0c433b)](LICENSE)
-[![正式版本 v0.3.0](https://img.shields.io/badge/release-v0.3.0-b57b23)](https://github.com/xiaolang0729-a11y/MagpieX/releases/tag/v0.3.0)
+[![版本 v0.4.0](https://img.shields.io/badge/version-v0.4.0-b57b23)](https://github.com/xiaolang0729-a11y/MagpieX/tree/v0.4.0)
 [![Gateway checks](https://github.com/xiaolang0729-a11y/MagpieX/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/xiaolang0729-a11y/MagpieX/actions/workflows/checks.yml)
 
 **MagpieX 是一款可自行部署的微信与 Codex 连接器。** 把微信里收到的照片、视频或文档转给助手，直接在私聊里提问、收结果。想接着问，助手会沿用同一条 Codex 云端会话。整个过程都不用切换应用。
@@ -10,7 +10,7 @@
 
 [30 秒演示](assets/walkthrough.mp4) · [安装指南](PRODUCTION.md) · [验收记录](VALIDATION.md)
 
-想先看看使用效果？[下载源码包](https://github.com/xiaolang0729-a11y/MagpieX/archive/refs/tags/v0.3.0.zip)并解压，双击打开 [examples/tour.html](examples/tour.html)。可切换中英文和三种示例，无需 Docker 或账号。录屏前半段是预设对话，后半段是本机网关实际返回的模拟回执。没有使用真实微信聊天记录。
+想先看看使用效果？[下载源码包](https://github.com/xiaolang0729-a11y/MagpieX/archive/refs/tags/v0.4.0.zip)并解压，双击打开 [examples/tour.html](examples/tour.html)。可切换中英文和三种示例，无需 Docker 或账号。录屏前半段是预设对话，后半段是本机网关实际返回的模拟回执。没有使用真实微信聊天记录。
 
 <details>
 <summary>看看照片对比与视频分析示例</summary>
@@ -68,6 +68,8 @@
 **每次任务可回传一张新图或一份新文件。** 例如「把刚才的幻灯片整理成一页 PDF」或「创作一段 10 秒的原创音乐，发我 MP3」。具体能制作哪些文件取决于会话可用的工具。音视频文件每份最多 **20 MiB**，文档、文本、数据和转换后的图片每份最多 **8 MiB**。查看[全部 25 种文件扩展名](PRODUCTION.md#文件回传格式)和[配对升级步骤](PRODUCTION.md#工作区配对与恢复)。
 
 **配对关系绑定指定的网关地址和云端会话。** 新安装的服务可以先做只读问答和附件预览。要使用以上能力，需按照[配对指南](PRODUCTION.md#工作区配对与恢复) 配置自己的 HTTPS 地址并完成配对。语音、文件回传和提醒功能请用自己的手机逐项验证。
+
+**可选的开发任务。** 启用[本人同权模式](PRODUCTION.md#本人同权模式)后，试着发「运行项目测试，修复失败的用例」。原会话的用户消息只显示 `【微信】` 和你的请求，附图照常显示。工作区另行领取文档提取内容和文件回传说明。此模式默认关闭。
 
 ## 快速上手
 
@@ -128,7 +130,7 @@ MagpieX 为独立项目。微信和 Codex 的可用性取决于账户、所在�
 
 - **仅限绑定者本人的私聊。** 请逐个转发想处理的内容。网关跳过群聊和他人消息。支持引用单份文档或以文件方式发送的照片，不支持合并转发聊天记录。
 - **了解资料会去哪里。** 网关加密保存微信凭据、排队内容等部分字段。主机保留 Codex 登录状态。提交的材料会传给 Codex 和本次实际使用的工具，发送前请先脱敏。
-- **保留工具自身的审批。** 按任务规则，修改已有数据、部署、付款或联系他人，需要本人回到原 Codex 会话确认。网关无法强制拦截每一次云端工具调用。微信的编号确认仅适用于定时和队列管理。
+- **保留工具自身的审批。** 默认要求修改前回原会话确认。开启本人同权后，符合条件的新私聊可请求修改代码、推送 GitHub 和部署，沿用原会话的权限和审批规则。任何能控制该微信账号的人都可能发出此类指令。网关无法强制拦截每一次云端工具调用。微信的编号确认仅适用于定时和队列管理。
 
 ## 开发者指南
 

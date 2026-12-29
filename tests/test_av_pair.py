@@ -10,7 +10,7 @@ from uuid import uuid4
 import pytest
 
 from gateway.av_transfer import paired
-from tools import pair_av, receive, submit_image, submit_office
+from tools import pair_av, receive, submit_image, submit_office, wechat_turn
 
 ORIGIN = "https://gateway.example.test"
 
@@ -41,7 +41,14 @@ def test_installer_pins_helpers_offline_and_reuses_identity(workspace, capsys, m
     ):
         module = runpy.run_path(str(pair_av.HOME / script))
         assert module["request"](*args).full_url == ORIGIN + path
+    turn = runpy.run_path(str(pair_av.HOME / "wechat_turn.py"))
+    assert turn["ORIGIN"] == ORIGIN
+    assert turn["_pairing"]()[0] == workspace
+    guide = pair_av.HOME / "turn_guide.py"
+    assert guide.read_bytes() == (pair_av.ROOT / "gateway" / guide.name).read_bytes()
+    guide.unlink()
     pair_av.install(ORIGIN)
+    assert guide.read_bytes() == (pair_av.ROOT / "gateway" / guide.name).read_bytes()
     assert capsys.readouterr().out.strip() == f"{prefix}={config}"
     with pytest.raises(SystemExit):
         pair_av.install("https://other.example.test")
@@ -92,6 +99,8 @@ def test_rejects_unbound_or_mismatched_gateway_config(workspace, capsys):
 
 
 def test_no_default_destination_for_uninstalled_helpers():
+    with pytest.raises(ValueError, match="not installed"):
+        wechat_turn.fetch(None)
     for helper, args in [
         (receive, ["probe", ""]),
         (submit_image, ["probe", b""]),

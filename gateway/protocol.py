@@ -20,7 +20,7 @@ from .store import CLOUD_WAIT_LIMIT, StateError, new_id, now
 
 EVENT = "wechat.message"
 VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26")
-INFO = {"name": "magpiex", "title": "MagpieX", "version": "0.3.0"}
+INFO = {"name": "magpiex", "title": "MagpieX", "version": "0.4.0"}
 CAPS = {"tools": {}, "events": {}}
 
 
@@ -111,6 +111,7 @@ class Gateway:
         self.last_poll = self.last_event = 0
         self._poll_accepted = False
         self.change_lock = asyncio.Lock()
+        self.turns = None
         self.av = None
         self.image_result = None
         self.office_result = None
@@ -167,6 +168,8 @@ class Gateway:
         if self.feedback:
             self.feedback.reset()
         self._busy_preview = None
+        if self.turns:
+            self.turns.revoke()
         if self.av:
             self.av.revoke()
         if self.image_result:
@@ -478,12 +481,30 @@ class Gateway:
                         if self.feedback:
                             self.feedback.batch = batch
                         stage["av_batch"] = batch
+                    owner = None
+                    if data.get("owner_turn") is True:
+                        if not self.turns or "task_batch" not in stage or "scheduled" in stage:
+                            raise CloudError("unavailable")
+                        owner = stack.enter_context(self.turns.bind(generation, stage["task_batch"]))
+                        stage["owner_turn"] = owner
                     answer = await self.cloud.runner.run(data["text"], **media, **stage)
+                    if (
+                        owner
+                        and not owner.claimed
+                        and any(part["format"] != "image" for part in media.get("parts", ()))
+                    ):
+                        # Native images go to the CLI directly. Do not return a
+                        # guessed answer, or automatically re-run a submitted job.
+                        raise MediaError(
+                            "工作区未领取本轮附件或语音。请在原会话核对执行记录，避免重复操作。"
+                        )
                     if data.get("direct_task"):
                         if generation != self.generation or self.poll_state == "expired":
                             raise CloudError()
                         jpeg = self.image_result.jpeg
                         office = self.office_result.office if self.office_result else None
+                        if owner and not owner.claimed and (jpeg or office):
+                            raise CloudError()
                         if jpeg and office:
                             raise CloudError()
                         if not answer and office:

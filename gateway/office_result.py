@@ -17,11 +17,6 @@ from starlette.requests import ClientDisconnect
 
 from .result_formats import MAX_FILE, file_name, plausible_file
 
-OFFICE_PROMPT = """仅当本人明确要求制作或转换文件、音乐、音频或视频时，可将本轮生成并检查过的一份新成品复制到新建私有目录 /workspace/bd-office-@BATCH@（权限 700），只回传到本人原私聊。目录内只能放一个普通文件。文件名主体限 1 至 48 个汉字、字母、数字、下划线或短横线，以汉字或字母数字开头，使用小写扩展名。
-音频 mp3 wav m4a aac flac ogg opus（单轨，最多 10 分钟），视频 mp4 mov webm mkv avi（最多 5 分钟，1080p 以内），每份最多 20 MiB。优先 MP3 或 H.264 MP4，以微信文件返回。文档 docx xlsx pptx pdf txt md csv json 及转换的图片 jpg jpeg png webp gif 每份最多 8 MiB。文本使用 UTF-8。禁止宏、活动内容、外链、嵌入对象、凭据、旧文件、私有素材及其他文件。作图仍按上文的图片通道提交。两种通道每轮只能选一个。
-仅在作品完成后通过 exec_command 原样运行一次以下命令，不改参数，等待完成。仅 OK 表示网关已接收，不代表微信已送达，失败时如实说明。
-/usr/bin/python3 -I -B /workspace/.magpiex-av/submit_office.py @BATCH@
-"""
 WORKER = Path(__file__).resolve().with_name("office_worker.py")
 _HEADER = re.compile(r"(?:probe|[a-f0-9]{32})\.[0-9]{10}\.[a-f0-9]{32}\.[a-f0-9]{64}\.[a-f0-9]{128}")
 

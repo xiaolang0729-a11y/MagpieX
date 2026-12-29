@@ -71,6 +71,8 @@ class CloudQueue:
         self.media = production and natural
         # Enabled only by the app for this paired production conversation in auto mode.
         self.direct_tasks = False
+        self.owner_since_ms = None
+        self._owner_epoch = None
         self.controls = None
         self.progress = None
         self.inbox = None
@@ -84,6 +86,9 @@ class CloudQueue:
         if not route or route["target"] != self.target:
             self.stop_route(store)
             route = {"target": self.target, "start_ms": time.time_ns() // 1_000_000}
+        # Rewriting the route revokes any previous grant on disk. An immediate
+        # opt-in on this startup can resume it only for this same route.
+        self._previous_grant = store.get("owner_grant")
         with self.db:
             store.put("cloud_route", route)
             self.start_ms = route["start_ms"]
@@ -93,9 +98,59 @@ class CloudQueue:
                     "UPDATE cloud_jobs SET state='review', error=NULL WHERE state='queued' AND approved=0"
                 )
 
-    def enable_direct(self):
+    @property
+    def owner_turns(self):
+        return self._owner_epoch is not None
+
+    def enable_direct(self, *, owner_turns=False):
+        if type(owner_turns) is not bool or (owner_turns and not (self.media and self.mode == "auto")):
+            raise StateError("本人同权模式仅适用于已配对的正式版自动直连。")
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            route = self.store.get("cloud_route")
+            if not route or (route["target"], route["start_ms"]) != (self.target, self.start_ms):
+                raise StateError("目标会话已变更，请重新连接。")
+            if owner_turns:
+                # Older releases also replace cloud_route via Store.put on every
+                # boot. Revoke the opt-in on that write even during a downgrade.
+                self.db.execute("""
+                    CREATE TRIGGER IF NOT EXISTS revoke_owner_grant AFTER INSERT ON config
+                    WHEN NEW.k='cloud_route' BEGIN
+                        DELETE FROM config WHERE k='owner_grant';
+                    END
+                """)
+                grant = self._previous_grant or self.store.get("owner_grant")
+                if not grant:
+                    grant = {"epoch": new_id("owner"), "since": _now_ms()}
+                self.store.put("owner_grant", grant)
+            else:
+                self.db.execute("DELETE FROM config WHERE k='owner_grant'")
+                grant = {}
+        self._previous_grant = None
+        self._owner_epoch = grant.get("epoch")
+        self.owner_since_ms = grant.get("since")
         self.direct_tasks = True
-        self.controls = OwnerOps(self.store, self.target)
+        self.controls = OwnerOps(self.store, self.target, owner_turns=self.owner_turns)
+
+    def _admit_owner(self, data, msg, received_ms):
+        # Trust only authenticated messages that were created after opt-in.
+        # A missing time, delayed old message or excessive clock skew keeps
+        # the previous direct policy. Never infer authority from a text tag.
+        stamp = msg.get("sent_ms")
+        if not (
+            self.owner_turns
+            and msg.get("sender") == data["owner"]
+            and type(stamp) is int
+            and self.owner_since_ms < stamp <= received_ms + 60_000
+        ):
+            return
+        data["owner_turn"] = True
+        data["owner_epoch"] = self._owner_epoch
+        # Preserve whitespace after routing. Don't put a consumed prefix
+        # such as /codex back into the task.
+        original = msg.get("text")
+        if isinstance(original, str) and len(original) <= 4000 and original.strip() == data["text"]:
+            data["text"] = original
 
     @staticmethod
     def stop_route(store):
@@ -107,7 +162,7 @@ class CloudQueue:
             )
             attachments.clear(store)
             clear(store, schedules=True)
-            store.db.execute("DELETE FROM config WHERE k='cloud_route'")
+            store.db.execute("DELETE FROM config WHERE k IN ('cloud_route','owner_grant')")
 
     def enqueue(self, account, msg, text, source):
         """Called inside Store.receive's transaction, together with the iLink cursor."""
@@ -260,6 +315,7 @@ class CloudQueue:
             if self.direct_tasks:
                 # Don't give a pending or previously reviewed job new capabilities on upgrade.
                 data["direct_task"] = True
+                self._admit_owner(data, msg, received_ms)
                 # Sender clocks are approximate. Never use them for the task timer.
                 if "sent_ms" in msg and 0 <= received_ms - msg["sent_ms"] <= 600_000:
                     data["ingress_ms"] = received_ms - msg["sent_ms"]
@@ -417,7 +473,16 @@ class CloudQueue:
             ):
                 self._finish(mid, row["state"], "failed", "route_changed")
                 return None
-            # Encrypted jobs can outlive the version that admitted them.
+            # Encrypted jobs can outlive the original grant. No policy
+            # promotion on review, retry, downgrade or transfer of a schedule.
+            if (
+                not self.owner_turns
+                or data.get("owner_epoch") != self._owner_epoch
+                or not data.get("direct_task")
+                or "schedule_id" in data
+            ):
+                data.pop("owner_turn", None)
+                data.pop("owner_epoch", None)
             if looks_sensitive(data["text"] if row["state"] == "queued" else data["answer"]):
                 self._finish(mid, row["state"], "failed", "unsafe")
                 return None
@@ -562,7 +627,7 @@ class CloudQueue:
                 if failed_index is not None:
                     answer = self._recover_attachments(row, data, failed_index, answer)
                 text = reply_text(answer, self.elapsed_footer(row, data))
-                echo = None if data.get("attachments") else _ECHO.fullmatch(data["text"])
+                echo = None if data.get("attachments") else _ECHO.fullmatch(data["text"].strip())
                 if not text or (echo and text != echo[1]):
                     self._finish(mid, "running", "failed", "unsafe" if not text else "mismatch")
                     return

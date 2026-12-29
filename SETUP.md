@@ -67,7 +67,7 @@ A deck explicitly labeled `.pptx` can contain up to 4,096 internal files. The pr
 
 ## Optional workspace pairing
 
-Basic image and document previews work without pairing. To use video sound or receive new works, prepare your own HTTPS origin without a port, path or trailing slash. For Docker, use a trusted reverse proxy and set `PUBLIC_URL` to that origin. Avoid logging headers or request bodies. For the document fallback, allow up to 100 MiB on `POST /attach`. Preserve `Origin` and `Content-Length`, and check whether the proxy buffers uploads to disk.
+Basic image and document previews work without pairing. To use video sound, receive new works or enable owner mode, prepare your own HTTPS origin without a port, path or trailing slash. For Docker, use a trusted reverse proxy and set `PUBLIC_URL` to that origin. Avoid logging headers or request bodies. For the document fallback, allow up to 100 MiB on `POST /attach`. Preserve `Origin` and `Content-Length`, and check whether the proxy buffers uploads to disk.
 
 1. In the target Codex workspace, use the same source revision. It needs Linux, writable `/workspace` and `/dev/shm`, a platform-provided `CODEX_THREAD_ID`, system Python 3 with cryptography 40+, FFmpeg 7+, ffprobe and prlimit. Check which media tools are available in the session.
 2. In that workspace's private terminal, run the following after replacing the example origin.
@@ -87,9 +87,28 @@ Basic image and document previews work without pairing. To use video sound or re
 
 Look for **直接处理** in the dashboard. Verify file delivery on your phone with non-sensitive samples. Voice without a transcript can require [additional offline speech setup](PRODUCTION.md#可选的语音听写). A workspace reset requires re-pairing and updating the gateway setting. Use an independent workspace if changing the target session or domain.
 
-**Upgrading an existing pair.** Let active tasks finish and rebuild the gateway with the same private configuration and volume. In the original workspace run step 2 again from the updated source using the original HTTPS address. This preserves the signing key and installs the matching sender and file format rules. Keep the existing gateway setting and run the probes in step 4. Test a new file on your phone.
+**Upgrading an existing pair.** Let active tasks finish and rebuild the gateway with the same private configuration and volume. In the original workspace run step 2 again from the updated source using the original HTTPS address. This preserves the signing key and updates the receiver, file sender and format rules. Keep the existing gateway setting and run the probes in step 4. Test a new file on your phone.
 
 **Self-hosted reverse proxies.** Update and reload the proxy rules on existing installations. If you use the bundled Caddy setup, apply the current [Caddyfile](Caddyfile). For custom proxies, allow a 100 MiB document on `POST /attach`, 20 MiB plus up to 150 bytes for the filename and separator on `POST /av/office`, and 10 MiB on `POST /av/result`. Keep tighter limits on unrelated routes.
+
+### Owner mode
+
+**Off by default.** Turn this on only if you trust every device signed in to the bound WeChat account to issue requests with the pinned Codex session’s permissions. A message can ask Codex to edit source files, push a commit or deploy a service. Repository, platform and tool approvals still apply. Keep them enabled.
+
+1. Complete [workspace pairing](#optional-workspace-pairing) first. For an upgrade, rerun the installer with the original HTTPS origin in the same workspace. Verify **直接处理** on the dashboard. Owner mode requires a production gateway, `CODEX_CLOUD_NATURAL=1`, `CODEX_CLOUD_MODE=auto` and a matching `MAGPIEX_AV_PAIR`.
+2. Load the [MagpieX WeChat skill](examples/skills/magpiex-wechat/SKILL.md) in the pinned session. Copy its entire `magpiex-wechat` folder into the paired project's `.agents/skills/` directory or ask the session to read the skill from the checkout. The installer refreshes the helper scripts. Check separately that the session can use the skill when a message starts with `【微信】`.
+3. Allow an empty `POST /av/turn` through your HTTPS proxy. Preserve `Content-Length: 0` and the `X-MagpieX-Turn` header. Keep headers and bodies out of logs. Let pending tasks finish. Set `MAGPIEX_OWNER_TURNS=1` in the private Docker `.env` or Render environment and recreate the gateway with the same volume. Look for **本人同权** on the dashboard.
+4. In the paired workspace, run the signed check below. An `OK` response confirms connectivity and pairing. Use a fresh message from your own phone to verify skill activation and delivery.
+
+```sh
+/usr/bin/python3 -I -B /workspace/.magpiex-av/wechat_turn.py --probe
+```
+
+**Check the full path.** Send a small TXT file with a unique fictional phrase. After the receipt, ask “What phrase is in the file?” without including the answer. The user message in Codex should show just `【微信】` and your question. Verify the skill retrieved the attachment and the correct phrase arrived on your phone. In a separate turn, ask Codex to write a test word to a new temporary file and read it back. Check the tool record before trying changes to a real project.
+
+The gateway handles routing prefixes and local controls first. Images and preview images remain visible. A native voice question without a transcript shows only `【微信】`. The paired workspace retrieves attachment details and return instructions once for that turn. These details may appear in tool records. Earlier queued tasks, messages without a valid creation time and scheduled jobs retain their existing restrictions. The gateway waits up to 30 minutes for an owner turn. The workspace has up to 10 minutes to claim details and return a new file or image, and up to 5 minutes to retrieve original audio or video. Access ends when the turn closes.
+
+**Recovery.** If retrieval fails, check the original session before resending anything. Codex may already have acted on the text. Set `MAGPIEX_OWNER_TURNS=0` and recreate the gateway to restore standard direct mode. This does not cancel a submitted operation.
 
 ### Receiving a new file
 
@@ -108,7 +127,7 @@ The workspace submits only the new file for the current task. The gateway verifi
 
 ### Optional document upload
 
-In paired **直接处理** mode, send `补传文件` in the same private chat. Open only your own HTTPS gateway's `/attach` page and enter the single-use code there. Never share it or enter an admin key. The code expires in five minutes. Upload one supported document and ask within five minutes of completion. To add it to an incomplete group, leave a free slot and check `/status` before confirming. The gateway holds uploaded bytes in memory. Restarting invalidates the code and any pending upload.
+Once paired for direct processing, send `补传文件` in the same private chat. Open only your own HTTPS gateway's `/attach` page and enter the single-use code there. Never share it or enter an admin key. The code expires in five minutes. Upload one supported document and ask within five minutes of completion. To add it to an incomplete group, leave a free slot and check `/status` before confirming. The gateway holds uploaded bytes in memory. Restarting invalidates the code and any pending upload.
 
 ## Troubleshooting and recovery
 
@@ -116,6 +135,7 @@ In paired **直接处理** mode, send `补传文件` in the same private chat. O
 | --- | --- |
 | Device login unavailable | Use ChatGPT's web security settings to enable device-code login if your account allows it. Return to the initiating page. Start again after expiry. |
 | Scan succeeded but no reply | Confirm there is only one listener, wait for the online state and check the target session. Send a plain private text with no quotes or combined forwards. Check pending files before sending a test. |
+| Owner message still shows extra instructions | Verify **本人同权**, pairing and the message creation time. Test a new message from the bound account after activation. |
 | Task seems slow | Send `/status`. Wait for the target session to be free. Confirm any pending approvals there. Check both ends before retrying an uncertain delivery. |
 | Lost connectivity | Keep the volume and key. Temporary network errors retry automatically. For expired logins, use the same account to reauthorize or rebind. |
 | Cannot restart | Check the original configuration, disk, permissions and session. Stop if the volume or key is missing. Restore a matched backup before starting a new listener. |

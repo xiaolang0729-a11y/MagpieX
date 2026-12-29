@@ -30,7 +30,15 @@ def docker_env():
         key: value
         for key, value in os.environ.items()
         if not key.startswith(("COMPOSE_", "CODEX_"))
-        and key not in {"DATA_KEY", "ADMIN_KEY", "MAGPIEX_AV_PAIR", "MAGPIEX_HOST_PORT", "PUBLIC_URL"}
+        and key
+        not in {
+            "DATA_KEY",
+            "ADMIN_KEY",
+            "MAGPIEX_AV_PAIR",
+            "MAGPIEX_OWNER_TURNS",
+            "MAGPIEX_HOST_PORT",
+            "PUBLIC_URL",
+        }
     }
 
 

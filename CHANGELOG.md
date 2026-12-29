@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.4.0 · 2026-12-29
+
+### Optional owner mode
+
+- Request code changes, tests, GitHub pushes and deployments from your own bound WeChat chat with the same permissions and tool approvals as the pinned Codex session. The gateway can wait up to 30 minutes for these tasks.
+- Eligible new messages show `【微信】` followed by your request in Codex. Images still appear alongside it. The paired workspace separately retrieves the current turn’s attachment information and file return instructions.
+- **Upgrading** — Owner mode is off by default. [Refresh your paired workspace, load the skill and test with a phone](SETUP.md#owner-mode) before using it for a live project. Earlier queued messages and scheduled jobs keep their existing restrictions. To return to standard direct mode, set `MAGPIEX_OWNER_TURNS=0` and recreate the gateway.
+
+### 可选的本人同权模式
+
+- 可在绑定的本人微信私聊中要求修改代码、运行测试、推送 GitHub 或部署服务。沿用固定 Codex 会话的权限和工具审批，网关对这些任务最多等待 30 分钟。
+- 符合条件的新消息在原会话中只显示 `【微信】` 和实际请求，附图照常显示。配对工作区另行领取当次附件信息和文件回传说明。
+- **升级步骤**　此模式默认关闭。请先[更新配对工作区、加载技能并用手机验证](PRODUCTION.md#本人同权模式)，再用于实际项目。旧队列和定时任务保留原有限制。将 `MAGPIEX_OWNER_TURNS` 设为 `0` 并重新创建网关，可恢复普通直接处理模式。
+
 ## v0.3.0 · 2026-12-28
 
 ### Larger documents and new file replies

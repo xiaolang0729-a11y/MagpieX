@@ -13,12 +13,13 @@ LIFE = 300
 ZONE = timezone(timedelta(hours=8))
 DECISION = re.compile(r"(批准|确认|拒绝)\s*([A-Fa-f0-9]{10})")
 INVALID = "这条确认已过期、已处理或编号不匹配。没有执行新操作。"
-HELP = (
+_CARD_HELP = (
     "只在本人私聊中发文字。发「定时帮助」查看定时任务用法，发「排队列表」查看尚未运行的任务。"
     "发「取消排队 Q编号」或「清空排队」可申请撤销。\n"
     "核对对象与影响后，复制回复完整的批准或拒绝指令。有效期最长 5 分钟，以卡片截止时间为准。新申请替代旧申请。"
-    "付款、授权、修改外部系统或给别人发消息仍须回原 Codex 会话确认。"
 )
+HELP = _CARD_HELP + "付款、授权、修改外部系统或给别人发消息仍须回原 Codex 会话确认。"
+OWNER_HELP = _CARD_HELP + "符合条件的新私聊可按原会话权限开发、提交或部署，仍需遵守平台审批规则。"
 
 
 def _deadline(action, until):
@@ -37,7 +38,8 @@ def clear(store, *, schedules=False):
 class OwnerOps:
     """All local command mutations join the ingress transaction and cursor advance."""
 
-    def __init__(self, store, target):
+    def __init__(self, store, target, *, owner_turns=False):
+        self.owner_turns = owner_turns
         self.store = store
         self.target = target
         self.book = ScheduleBook(store, target)
@@ -154,7 +156,7 @@ class OwnerOps:
         if re.match(r"^(?:批准|确认|拒绝)\s*[A-Fa-f0-9]{5,}", text):
             return "请单独发送完整的批准或拒绝指令，不要追加内容。"
         if text in {"审批帮助", "确认帮助"}:
-            return HELP
+            return OWNER_HELP if self.owner_turns else HELP
         if text in {"待确认", "待审批"} or (text in {"确认", "同意", "批准", "拒绝"} and self._pending()):
             pending = self._pending()
             if pending and pending["scope"] == self.scope(account):

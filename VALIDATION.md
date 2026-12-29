@@ -1,5 +1,18 @@
 # 验收记录 · Validation
 
+## v0.4.0 · Owner mode
+
+Run the [local checks](CONTRIBUTING.md#local-checks) with fictional inputs. The focused suite covers admission, pairing, signed retrieval and message handling.
+
+```sh
+.venv/bin/python -m pytest -q -rs tests/test_owner_admission.py tests/test_av_pair.py \
+  tests/test_workspace_turn.py tests/test_wechat_turn.py tests/test_owner_flow.py
+```
+
+Compare the default mode and [owner mode](SETUP.md#owner-mode) on the same pinned test session. Include a queued message from before activation, a scheduled job, a repeated message and a message without a creation time. None should produce a new owner task. Check that unpaired installations still support ordinary text and document previews.
+
+For a device check, use a disposable project. Send a TXT with a unique phrase and ask for the phrase without naming it. Check the user message in Codex for `【微信】` followed by the question, the tool record for a single successful retrieval and the phone for the right answer. Ask for a temporary file write and read in another turn, then request a new TXT reply. Verify the tool operations and the actual file on the phone. A successful probe alone cannot verify these steps. Disable owner mode and repeat the text test to verify the fallback.
+
 ## v0.3.0 · Document size and file returns
 
 Use the [development environment](CONTRIBUTING.md) and synthetic inputs. These focused checks cover the document limits, PPTX structure, recovery after a missing item, file validation and signed workspace submissions. The [full workflow](https://github.com/xiaolang0729-a11y/MagpieX/actions/workflows/checks.yml) also checks the rest of the gateway.
@@ -77,6 +90,8 @@ The test drives the gateway one step at a time using synthetic iLink traffic and
 ## 真机验收
 
 请使用独立测试账号和会话。若扫码会替换正在使用的助手，请停止扫码。先查看[真机验收表](PRODUCTION.md#登录并测试)，按顺序确认数字回信、报价单、上下文、媒体和新文件，再测试重启。
+
+如需测试[本人同权模式](PRODUCTION.md#本人同权模式)，请使用临时项目。发含独特虚构短语的 TXT，另发问题询问短语。核对原会话只加 `【微信】` 标识，工作区成功领取一次，手机回信与短语相符。分两次要求写入并读回临时文件、生成并回传一份新 TXT，核对工具记录和手机文件。关闭本人同权模式并重新创建网关，复测一条新文字，确认恢复原处理方式。
 
 准备两份虚构 PDF，在正文中分别放一句不同的测试短语。从微信「聊天」与「手机文件」各选一份发送。每次只发一份，问「文档中的测试短语是什么？」再核对结果。用不同短语可降低误用上一次答案的风险。若上次没能取到原件，先发 `取消附件` 再测下一种方式。
 

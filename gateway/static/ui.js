@@ -527,11 +527,13 @@
       $("cloud-heading").textContent = "Codex Cloud 直连";
       $("cloud-test").hidden = !snapshot.bound;
     }
-    $("cloud-mode").textContent = cloud.direct_tasks ? "直接处理" : auto ? "自动转交" : "人工审核";
+    $("cloud-mode").textContent = cloud.owner_turns ? "本人同权" : cloud.direct_tasks ? "直接处理" : auto ? "自动转交" : "人工审核";
     $("cloud-mode").classList.toggle("positive", !auto);
     $("cloud-target").textContent = target;
     $("cloud-agent").textContent = "/" + agent;
-    $("cloud-policy").textContent = cloud.direct_tasks
+    $("cloud-policy").textContent = cloud.owner_turns
+      ? "新的本人微信私聊沿用原 Codex 会话的权限和审批规则，可修改代码、提交或部署。请保护微信账户，确认已在配对工作区加载接收技能。定时任务保持原权限。"
+      : cloud.direct_tasks
       ? "可用文字或语音提问，支持修图和制作办公文件。定时和排队操作可在微信确认。修改原件、交易和向他人发送仍需在原会话确认，受会话指令和工具权限约束，网关无法强制拦截。"
       : prod ? (auto
       ? "仅限可信环境。普通指令自动转交，识别到明显写操作会拦下并提示回原会话确认。识别可能遗漏，系统未强制只读。"

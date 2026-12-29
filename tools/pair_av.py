@@ -13,7 +13,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 HOME = Path("/workspace/.magpiex-av")
 ROOT = Path(__file__).resolve().parents[1]
-HELPERS = ("receive.py", "submit_image.py", "submit_office.py")
+HELPERS = ("receive.py", "submit_image.py", "submit_office.py", "wechat_turn.py")
 PIN = b'ORIGIN = ""  # Pinned at installation by pair_av.py'
 
 
@@ -73,8 +73,10 @@ def install(origin):
     target = hashlib.sha256(thread.encode()).hexdigest()
 
     # Only the installed copies are usable. No deployment data goes into tracked source.
-    # Make the shared allowlist available before replacing the sender on upgrades.
-    files = {"result_formats.py": (ROOT / "gateway" / "result_formats.py").read_bytes()}
+    # Install local dependencies before replacing their callers on upgrades.
+    files = {
+        name: (ROOT / "gateway" / name).read_bytes() for name in ("result_formats.py", "turn_guide.py")
+    }
     for name in (*HELPERS, "av_normalize.py", "asr.py"):
         data = (ROOT / "tools" / name).read_bytes()
         if name in HELPERS:
